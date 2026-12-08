@@ -31,7 +31,11 @@
     substack:   "",   // publication subdomain, e.g. "yasiramalik" → yasiramalik.substack.com
     formAction: "",   // a form endpoint that accepts POST {email}, e.g. Buttondown or Beehiiv
     // Visit tracking, privacy-first, no cookies: a GoatCounter site code.
-    goatcounter: ""   // e.g. "malikai" → malikai.goatcounter.com
+    goatcounter: "",  // e.g. "malikai" → malikai.goatcounter.com
+    // The community. A Skool group slug; the "Join the community" links stay
+    // hidden until this is set, so the page never points at a group that
+    // does not exist.
+    skool: ""         // e.g. "how-would-we-know" → skool.com/how-would-we-know
   };
 </script>
 <style>
@@ -427,6 +431,25 @@
   </div>
 </section>
 
+<section id="community" data-skool-section hidden>
+  <div class="wrap">
+    <div class="kicker">The community</div>
+    <h2>Read it alone, or argue it with people who do this work.</h2>
+    <p class="sub">The field notes are the argument. The community is where it gets tested: one
+    responsible-AI question a week, worked by practitioners. Guardrails, evals, human review
+    and governance, and nothing else.</p>
+    <div class="tiles">
+      <div class="tile"><h3>Guardrails</h3><p>What a rule that keeps output safe actually tests, and what it leaves alone.</p></div>
+      <div class="tile"><h3>Evals</h3><p>Tests that show a system works, and how you would know if they stopped showing it.</p></div>
+      <div class="tile"><h3>Human in the loop</h3><p>Where review changes an outcome, and where it is a signature on someone else's answer.</p></div>
+      <div class="tile"><h3>Governance</h3><p>Policies, roles and controls an examiner can evidence, not a deck that says they exist.</p></div>
+    </div>
+    <div class="cta-row" style="justify-content:flex-start;">
+      <a class="btn primary" data-skool href="#" target="_blank" rel="noopener">Join the community on Skool ↗</a>
+    </div>
+  </div>
+</section>
+
 <section style="border-bottom:0;">
   <div class="wrap" style="text-align:center;">
     <h2>One field note a week.</h2>
@@ -440,6 +463,7 @@
     <p class="trust">Built for audit, risk and model-risk practitioners · Unsubscribe anytime</p>
     <div class="cta-row" style="margin-top:22px;">
       <a class="btn ghost" href="https://linkedin.com/in/yasiramalik" target="_blank" rel="noopener">Connect on LinkedIn ↗</a>
+      <a class="btn ghost" data-skool hidden href="#" target="_blank" rel="noopener">Join the community on Skool ↗</a>
       <a class="btn ghost" href="intake/">Bring a business challenge</a>
     </div>
   </div>
@@ -482,6 +506,13 @@
           + '&body=' + encodeURIComponent('Please add ' + email + ' to the field notes.');
       });
     });
+  }
+
+  /* ---- community: Skool links appear only when a group slug is set ---- */
+  if (cfg.skool) {
+    var url = 'https://www.skool.com/' + encodeURIComponent(cfg.skool) + '?utm_source=newsletter';
+    document.querySelectorAll('[data-skool]').forEach(function(a){ a.href = url; a.hidden = false; });
+    var sec = document.querySelector('[data-skool-section]'); if (sec) sec.hidden = false;
   }
 
   /* ---- visit tracking: GoatCounter, only when a site code is set ---- */
