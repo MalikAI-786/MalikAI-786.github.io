@@ -105,6 +105,8 @@
 .btn.primary:hover{transform:translateY(-1px);}
 .btn.ghost{border:1px solid var(--line);color:var(--ink);background:transparent;}
 .btn.ghost:hover{border-color:var(--evidence);color:var(--evidence);}
+  /* .btn sets display, which would otherwise beat the hidden attribute */
+  [hidden]{display:none !important;}
 
   section{padding:44px 0;border-top:1px solid var(--line);}
 .kicker{font-family:var(--instrument);font-size:.63rem;letter-spacing:.13em;
