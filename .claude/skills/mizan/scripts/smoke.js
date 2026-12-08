@@ -14,6 +14,7 @@
  * times will read 4–5 hours late and that is correct, not a bug.
  */
 const path = require('path');
+const { createHash } = require('node:crypto');
 
 function loadPlaywright() {
   const candidates = [
@@ -45,6 +46,44 @@ function check(name, cond, detail) {
   if (!cond) problems.push(`FAILED: ${name}${detail ? ' — ' + detail : ''}`);
 }
 
+// Digests taken independently from the numbered source downloads, in UTF-8.
+// The corpus digest uses JSON.stringify of the two-dimensional verse array.
+const nurDigests = {
+  AR: {
+    first: '1ad501ee473ec3953c6d669513e2ae2550ad333577aef0f156926b52f6972b61',
+    last: 'afe439d2346201551930d0c231ab3a35f2c90f1a5ebb09fc797707059732d756',
+    corpus: '88cb012d5a08b13511fe2e1bd033459c01ae8e43267491ea24372d0b0bf7ee18',
+  },
+  EN: {
+    first: '3378da21fe4d9f255e0336c517936ef15453fb07d4cf1d5842eaff0eaa30da0e',
+    last: 'd441541ba23bed57d8679fb1d70dcbe7625584f06e7d365b52e31c2ced70c70d',
+    corpus: '0c916a6fbc8c01c2626b931629941eab3bd53b377d9ba6fd6ada137c39080fc0',
+  },
+};
+const sha256 = text => createHash('sha256').update(text, 'utf8').digest('hex');
+
+async function checkNurData(page) {
+  for (const [language, expected] of Object.entries(nurDigests)) {
+    const file = 'nur/quran-' + language.toLowerCase() + '.js';
+    try {
+      await page.addScriptTag({ url: url(file) });
+    } catch (error) {
+      check(file + ' loads as a local script', false, error.message);
+      continue;
+    }
+    const chapters = await page.evaluate(name => window[name], 'MIZAN_QURAN_' + language);
+    const wellFormed = Array.isArray(chapters) && chapters.length === 114 &&
+      chapters.every(chapter => Array.isArray(chapter) && chapter.length > 0 &&
+        chapter.every(verse => typeof verse === 'string' && verse.length > 0));
+    check(file + ' exposes 114 surahs of verse strings', wellFormed);
+    if (!wellFormed) continue;
+    check(file + ' has 6,236 verses', chapters.flat().length === 6236);
+    check(file + ' matches the first and last source verses',
+      sha256(chapters[0][0]) === expected.first && sha256(chapters[113].at(-1)) === expected.last);
+    check(file + ' preserves every source verse in order', sha256(JSON.stringify(chapters)) === expected.corpus);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
@@ -52,10 +91,22 @@ function check(name, cond, detail) {
   page.on('console', m => { if (m.type() === 'error') problems.push('CONSOLE: ' + m.text()); });
   page.on('dialog', d => d.accept());
 
+  const requestedNurFiles = new Set();
+  page.on('request', request => {
+    const pathname = new URL(request.url()).pathname;
+    if (/\/nur\/quran-(ar|en)\.js$/.test(pathname)) requestedNurFiles.add(pathname);
+  });
+
   // --- every page loads clean, nav resolves, shared engine boots ---
   for (const rel of PAGES) {
+    requestedNurFiles.clear();
     await page.goto(url(rel));
     await page.waitForTimeout(350);
+    if (rel === 'index.html' || rel === 'day/index.html') {
+      const hasData = await page.evaluate(() => 'MIZAN_QURAN_AR' in window || 'MIZAN_QURAN_EN' in window);
+      check(rel + ' boots without the Nūr data files', requestedNurFiles.size === 0 && !hasData,
+        [...requestedNurFiles].join(', '));
+    }
     const nav = await page.evaluate(() => ({
       links: [...document.querySelectorAll('#navLinks a')].map(a => a.getAttribute('href')),
       foot: (document.querySelector('#footVer') || {}).textContent || '',
@@ -66,6 +117,8 @@ function check(name, cond, detail) {
     if (rel !== 'coach/index.html')
       check(`${rel} boots the shared engine`, /^mizan\.v1/.test(nav.foot), nav.foot);
   }
+  // Explicit local script loads run after the normal page-boot checks.
+  await checkNurData(page);
   // nav targets exist on disk
   for (const rel of ['day', 'khudi', 'badan', 'money', 'record', 'coach']) {
     check(`${rel}/index.html exists`, require('fs').existsSync(path.join(ROOT, rel, 'index.html')));
