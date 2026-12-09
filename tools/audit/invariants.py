@@ -43,6 +43,8 @@ HEX_BUDGET = {
     "index.html": (1, "the theme-color meta tag; everything else uses tokens.css"),
     "newsletter.html": (1, "the theme-color meta tag"),
     "linkedin.html": (2, "theme-color plus the LinkedIn brand red"),
+    "assets/brand/editorial.css": (0, "the editorial layer is layout only; colour comes from tokens.css"),
+    "ai-arena/index.html": (0, "built entirely on tokens.css + editorial.css"),
     # brand.html is exempt: it is the swatch reference page, so printing raw
     # token values is the entire point of it.
 }
