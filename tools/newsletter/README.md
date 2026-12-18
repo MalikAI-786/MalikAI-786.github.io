@@ -9,7 +9,8 @@ itself. `newsletter.html` has one config block at the top of `<body>`:
 window.NEWSLETTER = {
   substack:    "",   // publication subdomain → embeds yasiramalik.substack.com/embed
   formAction:  "",   // or a POST endpoint that takes {email}: Buttondown, Beehiiv
-  goatcounter: ""    // GoatCounter site code → visit counts, no cookies, free
+  goatcounter: "",   // GoatCounter site code → visit counts, no cookies, free
+  skool:       ""    // Skool group slug → shows the community section and links
 };
 ```
 
@@ -27,6 +28,11 @@ and the page says so plainly rather than pretending a list exists.
   It records page views and referrers (so a LinkedIn post can be seen landing),
   sets no cookies, and needs no consent banner. The LinkedIn post links carry
   `?utm_source=linkedin` for the same reason.
+
+- **Skool**: once the group exists, put its slug in `skool`. The community
+  section and both "Join the community" links stay hidden until then. Links
+  carry `?utm_source=newsletter`. The plan for the group is
+  `plans/skool-level-4.md`.
 
 What gets counted, per issue, lives in `format.md` ("What gets counted"):
 subscribers, net new, open rate, LinkedIn comments, replies to the correction

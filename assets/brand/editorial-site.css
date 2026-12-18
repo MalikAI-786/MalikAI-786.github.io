@@ -1,0 +1,81 @@
+/* ===================================================================
+   THE REFERENCE MARK — editorial layer for existing pages
+   editorial.css is the component kit for new pages (.ed-*). This file
+   brings the same grammar to the pages built before it, without
+   rewriting their markup: bigger Charter headlines with a bold second
+   phrase, sentence-case navigation, one ink button, more air.
+
+   Load LAST, after tokens.css and the page's own styles:
+     <link rel="stylesheet" href="…/assets/brand/editorial-site.css">
+
+   No colour literal and no font import, on purpose. Every colour and
+   family is a token from tokens.css (see DESIGN.md).
+   =================================================================== */
+
+:root{
+  --eds-h1:clamp(2.6rem, 1.2rem + 5.4vw, 5.2rem);
+  --eds-h2:clamp(1.9rem, 1.1rem + 3.2vw, 3.3rem);
+  --eds-radius:8px;
+}
+
+body{font-size:clamp(1.0625rem, 1rem + .25vw, 1.1875rem);line-height:1.6;}
+
+/* ---------- top navigation (index, brand, governance, …) ----------- */
+nav.top{border-top:0 !important;}
+nav.top .brand .name{font-weight:400;white-space:nowrap;margin-right:20px;}
+nav.top .nav-links a{font-family:var(--statement);font-size:.92rem;letter-spacing:0;
+  text-transform:none;color:var(--ink);opacity:.8;}
+nav.top .nav-links a:hover{opacity:1;}
+nav.top .theme-btn{font-family:var(--statement);border-radius:var(--eds-radius);background:transparent;}
+@media (min-width:861px){
+  nav.top .nav-links a[href$="#contact"]{background:var(--ink);color:var(--ground);opacity:1;
+    padding:10px 16px;border-radius:var(--eds-radius);font-weight:500;}
+  nav.top .nav-links a[href$="#contact"]:hover{opacity:.88;}
+}
+@media (max-width:1240px) and (min-width:861px){
+  nav.top .nav-links{gap:13px;} nav.top .nav-links a{font-size:.84rem;}
+}
+@media (max-width:1520px) and (min-width:861px){
+  nav.top .nav-links a[href$="#road"],nav.top .nav-links a[href$="#ethics"],
+  nav.top .nav-links a[href$="#khudi"],nav.top .nav-links a[href$="brand-assets.html"],
+  nav.top .nav-links a[href$="#collaborate"]{display:none;}
+}
+@media (max-width:860px){ nav.top .nav-links a{font-size:1.05rem;opacity:1;} }
+
+/* ---------- simple header (insights, intake) ----------------------- */
+body > header{border-bottom-color:transparent;}
+body > header > a{font-family:var(--record);font-weight:400;font-size:1.2rem;}
+body > header nav a{font-family:var(--statement);font-size:.92rem;color:var(--ink);
+  text-decoration:none;opacity:.8;}
+body > header nav a:hover{opacity:1;text-decoration:underline;}
+
+/* ---------- headlines: large, normal weight, bold second phrase ----
+   !important is used only here and on buttons: each older page sets its
+   own headline and button rules with more specific selectors. */
+h1{font-family:var(--record) !important;font-weight:400 !important;font-size:var(--eds-h1) !important;
+  line-height:1.04 !important;letter-spacing:var(--track-record);text-wrap:balance;}
+h1 strong, h1 b, h1 .seat{font-weight:700 !important;color:inherit !important;}
+h2{font-family:var(--record);font-weight:400 !important;line-height:1.1;text-wrap:balance;}
+h2 strong, h2 b{font-weight:700 !important;}
+h3{font-weight:500;}
+
+.hero h1{max-width:16ch;}
+.thesis, .intro, .sub, .lead{font-family:var(--statement);font-size:clamp(1.1rem, 1rem + .5vw, 1.3rem);
+  line-height:1.55;max-width:52ch;}
+.eyebrow{color:var(--muted);}
+
+/* ---------- buttons: one ink button, the rest are text links ------- */
+.btn, .button{font-family:var(--statement) !important;letter-spacing:0 !important;
+  text-transform:none !important;border-radius:var(--eds-radius) !important;font-weight:500 !important;}
+.btn.primary, .button:not(.secondary){background:var(--ink) !important;color:var(--ground) !important;
+  border-color:var(--ink) !important;box-shadow:none !important;}
+.btn.primary:hover, .button:not(.secondary):hover{transform:none !important;opacity:.88;}
+.btn.ghost{background:transparent !important;border:0 !important;border-bottom:1px solid var(--line) !important;
+  border-radius:0 !important;padding-left:0 !important;padding-right:0 !important;color:var(--ink) !important;}
+.btn.ghost:hover{border-bottom-color:var(--ink) !important;}
+
+/* ---------- air ----------------------------------------------------- */
+header.hero{padding-top:clamp(56px, 9vw, 112px);}
+section{padding-top:clamp(64px, 9vw, 112px);padding-bottom:clamp(64px, 9vw, 112px);}
+main{padding-top:clamp(40px, 7vw, 88px);}
+.portrait img{border-radius:var(--eds-radius);box-shadow:none;}
