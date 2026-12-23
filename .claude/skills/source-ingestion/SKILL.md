@@ -143,3 +143,11 @@ If any answer is no, extraction is not complete.
 - Status: SOURCE_PENDING_CAPTURE
 - Reason: the reel content has not yet been captured through an accessible
   source path. No content-derived claim should be created until it is.
+
+- URL: https://www.instagram.com/reel/DgfqHrIMbaP/
+- Identifier: DgfqHrIMbaP
+- Status: CAPTION_CAPTURED; video and audio SOURCE_PENDING_CAPTURE
+- Reason: the caption was read on 2026-12-06; the reel's frames and narration
+  were not retrievable. The caption and separately sourced external research
+  are recorded in `plans/talking-jarvis-atticus.md`. No claim may be attributed
+  to the video itself until it is captured.

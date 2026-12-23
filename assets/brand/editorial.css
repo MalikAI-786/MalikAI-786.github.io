@@ -1,0 +1,175 @@
+/* ===================================================================
+   THE REFERENCE MARK — editorial layer
+   Layout grammar for every Malik site and sub-project.
+
+   Load AFTER tokens.css:
+     <link rel="stylesheet" href="…/assets/brand/tokens.css">
+     <link rel="stylesheet" href="…/assets/brand/editorial.css">
+
+   What this file is: a layout grammar — big editorial serif headlines,
+   generous body type, square hairline cards, ink buttons, lots of air.
+   The grammar is inspired by promptadvisers.com.
+
+   What this file is NOT: a palette or a type system. Every colour and
+   every font family below is a custom property from tokens.css. There
+   is no colour literal in this file, on purpose — colour lives in
+   tokens.css only (tools/audit/invariants.py budgets it at zero here).
+   Ember-500 (--accent) marks rules and fills; it never carries text.
+   Text that needs the accent uses --accent-ink.
+   =================================================================== */
+
+:root{
+  /* Layout-only values. No colour. */
+  --ed-gutter:clamp(16px, 4vw, 40px);
+  --ed-maxw:1200px;
+  --ed-section:clamp(64px, 10vw, 136px);
+  --ed-btn-radius:8px;
+  --ed-h1:clamp(2.6rem, 1.2rem + 6.2vw, 5.6rem);     /* ~90px desktop */
+  --ed-h2:clamp(2.1rem, 1.1rem + 4.1vw, 3.7rem);     /* ~58px desktop */
+  --ed-h3:clamp(1.35rem, 1.1rem + .9vw, 1.7rem);
+  --ed-body:clamp(1.0625rem, .98rem + .4vw, 1.3rem); /* ~20.5px desktop */
+}
+
+/* ---------- base ---------------------------------------------------- */
+.ed, .ed *{box-sizing:border-box;}
+body.ed{
+  margin:0;
+  background:var(--ground);
+  color:var(--ink);
+  font-family:var(--statement);
+  font-size:var(--ed-body);
+  line-height:1.55;
+  -webkit-font-smoothing:antialiased;
+  text-rendering:optimizeLegibility;
+  overflow-x:hidden;
+}
+.ed img, .ed svg{max-width:100%;}
+.ed a{color:var(--accent-ink);text-underline-offset:.2em;text-decoration-thickness:1px;}
+.ed a:hover{text-decoration-thickness:2px;}
+.ed :focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;border-radius:2px;}
+.ed p{margin:0 0 1em;}
+@media (prefers-reduced-motion: no-preference){ html:has(body.ed){scroll-behavior:smooth;} }
+
+.ed-skip{position:absolute;left:-9999px;top:0;}
+.ed-skip:focus{left:var(--ed-gutter);top:12px;z-index:100;background:var(--surface);
+  color:var(--ink);padding:10px 14px;border:1px solid var(--line);}
+
+/* ---------- wrap ---------------------------------------------------- */
+.ed-wrap{width:100%;max-width:var(--ed-maxw);margin:0 auto;padding:0 var(--ed-gutter);}
+.ed-narrow{max-width:var(--spine);}
+
+/* ---------- nav ----------------------------------------------------- */
+.ed-nav{position:sticky;top:0;z-index:50;background:var(--ground);
+  border-bottom:var(--hairline) solid var(--line);}
+.ed-nav .ed-wrap{display:flex;align-items:center;justify-content:space-between;
+  gap:16px;min-height:68px;flex-wrap:wrap;}
+.ed-brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--ink) !important;}
+.ed-brand .ring{stroke:var(--accent);}
+.ed-brand .node{fill:var(--accent);}
+.ed-brand .letter{stroke:currentColor;}
+.ed-brand-name{font-family:var(--record);font-size:1.15rem;letter-spacing:var(--track-record);}
+.ed-nav-links{display:flex;gap:clamp(14px, 2.4vw, 32px);flex-wrap:wrap;}
+.ed-nav-links a{font-family:var(--instrument);font-size:.72rem;letter-spacing:var(--track-instrument);
+  text-transform:uppercase;color:var(--ink);text-decoration:none;padding:6px 0;}
+.ed-nav-links a:hover{color:var(--accent-ink);}
+@media (max-width:640px){ .ed-nav-links{display:none;} }
+
+/* ---------- type ---------------------------------------------------- */
+.ed-eyebrow{font-family:var(--instrument);font-size:.74rem;letter-spacing:var(--track-instrument);
+  text-transform:uppercase;color:var(--accent-ink);margin:0 0 24px;
+  display:flex;align-items:center;gap:12px;}
+.ed-eyebrow::before{content:"";width:22px;border-top:1.5px solid var(--accent);}
+.ed-eyebrow--muted{color:var(--muted);}
+
+/* Headline pattern: plain lead phrase + <strong>bold second phrase.</strong> */
+.ed-h1, .ed-h2, .ed-h3{font-family:var(--record);font-weight:400;color:var(--ink);
+  letter-spacing:var(--track-record);margin:0 0 .4em;text-wrap:balance;}
+.ed-h1{font-size:var(--ed-h1);line-height:1.02;letter-spacing:-.025em;}
+.ed-h2{font-size:var(--ed-h2);line-height:1.06;letter-spacing:-.02em;}
+.ed-h3{font-size:var(--ed-h3);line-height:1.2;}
+.ed-h1 strong, .ed-h2 strong, .ed-h3 strong{font-weight:700;}
+
+.ed-lead{font-size:clamp(1.15rem, 1rem + .6vw, 1.45rem);line-height:1.5;color:var(--ink);
+  max-width:40ch;margin:0 0 40px;}
+.ed-muted{color:var(--muted);}
+.ed-note{font-family:var(--instrument);font-size:.72rem;letter-spacing:var(--track-instrument);
+  text-transform:uppercase;color:var(--muted);}
+
+/* ---------- buttons ------------------------------------------------- */
+.ed-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center;}
+.ed-btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;
+  min-height:52px;padding:0 26px;border:1px solid var(--ink);border-radius:var(--ed-btn-radius);
+  background:var(--ink);color:var(--ground) !important;text-decoration:none !important;
+  font-family:var(--statement);font-size:1rem;font-weight:600;letter-spacing:-.005em;
+  cursor:pointer;transition:background .15s ease, color .15s ease, border-color .15s ease;}
+.ed-btn:hover{background:var(--ink-700);border-color:var(--ink-700);}
+.ed-btn--secondary{background:transparent;color:var(--ink) !important;border-radius:0;}
+.ed-btn--secondary:hover{background:var(--raise);border-color:var(--ink);}
+.ed-btn:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px;}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]) .ed-btn:not(.ed-btn--secondary):hover{background:var(--ink-200);border-color:var(--ink-200);}
+}
+:root[data-theme="dark"] .ed-btn:not(.ed-btn--secondary):hover{background:var(--ink-200);border-color:var(--ink-200);}
+
+/* ---------- sections and rules ------------------------------------- */
+.ed-section{padding:var(--ed-section) 0;}
+.ed-section--raise{background:var(--raise);}
+.ed-section--tight{padding:calc(var(--ed-section) * .6) 0;}
+.ed-rule{border:0;border-top:var(--hairline) solid var(--line);margin:0;}
+.ed-rule--accent{border-top:2px solid var(--accent);width:56px;margin:0 0 28px;}
+.ed-head{display:grid;gap:12px;margin-bottom:clamp(36px, 5vw, 64px);}
+.ed-head .ed-h2{max-width:20ch;}
+
+/* ---------- hero ---------------------------------------------------- */
+.ed-hero{padding:clamp(56px, 9vw, 128px) 0 clamp(56px, 8vw, 112px);}
+.ed-hero-grid{display:grid;gap:clamp(40px, 6vw, 88px);align-items:end;}
+@media (min-width:960px){ .ed-hero-grid{grid-template-columns:1.35fr 1fr;} }
+
+/* ---------- grid and cards ----------------------------------------- */
+.ed-grid{display:grid;gap:0;grid-template-columns:1fr;
+  border-top:var(--hairline) solid var(--line);border-left:var(--hairline) solid var(--line);}
+@media (min-width:720px){ .ed-grid--2, .ed-grid--3{grid-template-columns:repeat(2, 1fr);} }
+@media (min-width:1024px){ .ed-grid--3{grid-template-columns:repeat(3, 1fr);} }
+.ed-grid > *{border-right:var(--hairline) solid var(--line);border-bottom:var(--hairline) solid var(--line);}
+
+.ed-card{background:var(--surface);border-radius:0;padding:clamp(28px, 3.4vw, 44px);
+  display:flex;flex-direction:column;gap:14px;min-width:0;}
+.ed-card--plain{background:transparent;}
+.ed-card .ed-note{margin:0;}
+.ed-card h3{margin:0;}
+.ed-card p{margin:0;color:var(--muted);font-size:1.05rem;line-height:1.55;}
+.ed-card-index{font-family:var(--instrument);font-size:.74rem;letter-spacing:var(--track-instrument);
+  color:var(--accent-ink);text-transform:uppercase;}
+
+/* Photo / illustration slot. Keeps its shape before media arrives. */
+.ed-photo{position:relative;aspect-ratio:4 / 5;width:100%;background:var(--raise);
+  border:var(--hairline) solid var(--line);overflow:hidden;display:grid;place-items:center;}
+.ed-photo--wide{aspect-ratio:16 / 9;}
+.ed-photo--square{aspect-ratio:1 / 1;}
+.ed-photo > img, .ed-photo > video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.ed-photo-placeholder{display:grid;justify-items:center;gap:14px;padding:24px;text-align:center;
+  color:var(--muted);}
+.ed-photo-placeholder svg{width:72px;height:72px;opacity:.9;}
+.ed-photo-placeholder svg .ring{stroke:var(--accent);}
+.ed-photo-placeholder svg .node{fill:var(--accent);}
+.ed-photo-placeholder svg .letter{stroke:var(--muted);}
+
+/* ---------- steps (a numbered plan or timeline) -------------------- */
+.ed-steps{list-style:none;margin:0;padding:0;border-top:var(--hairline) solid var(--line);}
+.ed-steps > li{display:grid;grid-template-columns:minmax(72px, 140px) 1fr;gap:clamp(16px, 3vw, 48px);
+  padding:clamp(22px, 2.6vw, 32px) 0;border-bottom:var(--hairline) solid var(--line);}
+.ed-steps .ed-step-when{font-family:var(--instrument);font-size:.78rem;letter-spacing:var(--track-instrument);
+  text-transform:uppercase;color:var(--accent-ink);padding-top:.35em;}
+.ed-steps .ed-step-what{font-family:var(--record);font-size:clamp(1.2rem, 1rem + .8vw, 1.6rem);
+  line-height:1.3;color:var(--ink);margin:0;}
+
+/* ---------- closing call to action -------------------------------- */
+.ed-cta{padding:var(--ed-section) 0;border-top:var(--hairline) solid var(--line);}
+.ed-cta .ed-h2{max-width:16ch;}
+
+/* ---------- footer ------------------------------------------------- */
+.ed-footer{border-top:var(--hairline) solid var(--line);padding:40px 0 56px;color:var(--muted);
+  font-size:.95rem;}
+.ed-footer .ed-wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px 32px;}
+.ed-footer a{color:var(--ink);}
+.ed-footer .ed-note{color:var(--muted);}

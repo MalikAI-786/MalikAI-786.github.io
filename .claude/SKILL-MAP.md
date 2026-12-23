@@ -18,6 +18,7 @@ For every substantive task:
 
 | User intent / trigger | Required skill | What it governs |
 |---|---|---|
+| Lead intake, discovery brief, business qualification, hospitality or education collaboration scoping | `discovery-intake` | Private lead handling, evidence-led questions, receipt truthfulness and human qualification |
 | Reel, video, article, PDF, screenshot, transcript, external link; “learn from this”, “extract the skills”, “remember this method” | `source-ingestion` | Source capture, provenance, durable skill extraction, no invented content |
 | DBA, auditor judgment, anchoring bias, literature review, theory, hypothesis, methods, survey, recruitment, IRB, Qualtrics, data analysis, faculty research feedback | `dba-research` | Lead-researcher workflow, provenance, theory/model discipline, methods, recruitment evidence, human-subject privacy |
 | Email, memo, professional letter, follow-up, outreach, reply, signature | `professional-communications` | Purpose-first writing, domain-aware tone, next-action clarity, branded signature routing |
@@ -26,6 +27,7 @@ For every substantive task:
 | Court filing, affirmation, motion, discovery, legal letter, opposing counsel, legal chronology or exhibit | `legal-work` | Legal tone, factual discipline, record citations, no invented authority or facts, litigation-ready structure |
 | Website, dashboard, PDF, slide, resume visual, social creative, email signature, logo, palette, typography or layout | `brand-design` | Reference Mark identity, polished visual hierarchy, accessibility, consistent logo/palette/type |
 | Resume, bio, cover letter, interview packet, professional profile | `career-docs` | Evidence-led positioning, quantified achievements, ATS clarity, executive presentation |
+| Newsletter, issue, field note, weekly run, `insights/`, heuristic, LinkedIn syndication | `newsletter-weekly` | Topic queue, verification before drafting, the heuristic spine, the publishing gate, draft-only boundary |
 | GitHub architecture, Pages, workflows, agents, skills, automation, repository governance | `repo-governance` | Safe branching, public/private boundary, invariants, PR discipline, skill discoverability |
 
 ## Combination examples

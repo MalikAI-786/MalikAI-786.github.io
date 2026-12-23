@@ -102,21 +102,36 @@ var PHASES=[
 var S=null;
 function blankDay(k){return {date:k,forecast:null,prayers:{},dhikrMin:0,sprints:0,
   oneThing:'',oneThingDone:false,scores:{},weed:{sessions:[],clean:false,fog:0},
-  gym:{},food:{},weight:null,sleepHrs:null,moved:false,
+  gym:{},food:{},weight:null,sleepHrs:null,moved:false,steps:null,rhr:null,
   friction:[false,false,false,false,false],hyper:'',
-  muhasaba:{shukr:'',khata:'',kal:''},closed:false,synthetic:false}}
+  muhasaba:{shukr:'',khata:'',kal:''},closed:false,synthetic:false,
+  practice369:{morning:0,midday:0,evening:0},amanah:[]}}
 function defaults(){return {v:1,settings:{lat:40.7128,lng:-74.0060,method:'ISNA',asr:1,
   path:'taper',start:iso(new Date()),cap:2,floorHour:20,weights:Object.assign({},DEFW),
-  gymDays:[0,2,4,6],gymHour:17,partner:'your training partner',proteinTarget:150,sleepTarget:7},
+  /* Sun/Sat 07:30, Mon 16:45 — matches the owner's actual recurring calendar
+     events, not the guessed Sun/Tue/Thu/Sat 17:00 this shipped with. Every
+     adherence and collision number reads off this, so it has to be the real
+     schedule, not a plausible-looking one. gymHour is the fallback for a day
+     with no override in gymHourByDay. */
+  gymDays:[0,1,6],gymHour:17,gymHourByDay:{0:7.5,1:16.75,6:7.5},
+  partner:'your training partner',proteinTarget:150,sleepTarget:7,intention369:''},
   days:{},urges:[],ships:{},measures:[],best50:{}}}
+/* The hour actually used for day k's session: an explicit per-day override
+   if one exists, else the flat fallback. Kept as one function so every read
+   site agrees, rather than three copies of the same lookup drifting apart. */
+function gymHourFor(dow){
+  var h=(S.settings.gymHourByDay||{})[dow];
+  return h!=null ? +h : +S.settings.gymHour;
+}
 function load(){
   try{var raw=localStorage.getItem(KEY); S=raw?JSON.parse(raw):defaults();}
   catch(e){S=defaults()}
   var d=defaults(); S.settings=Object.assign({},d.settings,S.settings||{});
   S.settings.weights=Object.assign({},DEFW,S.settings.weights||{});
+  S.settings.gymHourByDay=S.settings.gymHourByDay||{};
   S.days=S.days||{}; S.urges=S.urges||[]; S.ships=S.ships||{};
   S.measures=S.measures||[]; S.best50=S.best50||{};
-  if(!Array.isArray(S.settings.gymDays)) S.settings.gymDays=[0,2,4,6];
+  if(!Array.isArray(S.settings.gymDays)) S.settings.gymDays=[0,1,6];
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){
   console.warn('storage full',e)}}
@@ -125,6 +140,8 @@ function day(k){ if(!S.days[k]) S.days[k]=blankDay(k);
   d.weed.sessions=d.weed.sessions||[]; d.scores=d.scores||{}; d.prayers=d.prayers||{};
   d.muhasaba=d.muhasaba||{shukr:'',khata:'',kal:''};
   d.gym=d.gym||{}; d.food=d.food||{};
+  d.practice369=d.practice369||{morning:0,midday:0,evening:0};
+  if(!Array.isArray(d.amanah)) d.amanah=[];
   if(!Array.isArray(d.friction)||d.friction.length!==5) d.friction=[false,false,false,false,false];
   return d}
 function has(k){return Object.prototype.hasOwnProperty.call(S.days,k)}
@@ -161,7 +178,9 @@ var METHODS={ISNA:{fajr:15,isha:15},MWL:{fajr:18,isha:17},EGYPT:{fajr:19.5,isha:
 function prayerTimes(dateObj){
   var st=S.settings, lat=+st.lat, lng=+st.lng, meth=METHODS[st.method]||METHODS.ISNA;
   var asrF=+st.asr||1;
-  var tz=-dateObj.getTimezoneOffset()/60;
+  /* offset at local noon, not at midnight: on a clock-change day the
+     midnight offset is the old one and every prayer would be an hour off */
+  var tz=-new Date(dateObj.getFullYear(),dateObj.getMonth(),dateObj.getDate(),12).getTimezoneOffset()/60;
   var jd=julian(dateObj.getFullYear(),dateObj.getMonth()+1,dateObj.getDate())-lng/15/24;
   function midDay(t){return fixh(12-sunPos(jd+t/24).eqt)}
   function angleTime(angle,t,ccw){
@@ -452,8 +471,55 @@ function renderToday(){
     .filter(function(x){return x!=null});
   $('#sprint7').textContent=s7.length?mean(s7).toFixed(1):'—';
 
+  render369(d); renderAmanah(d);
 }
 
+/* ---- the 3-6-9 practice: write one intention 3× morning, 6× midday, 9×
+   evening. Constructed, provenance D — see references/citations.md. The
+   intention is a single running line (S.settings.intention369), not a
+   per-day field: a focus practice loses the point if it resets daily. The
+   counts DO reset daily, in blankDay()/day(), because the repetition is
+   the point and yesterday's reps do not carry over. ---- */
+var P369=[['morning',3],['midday',6],['evening',9]];
+function render369(d){
+  if(!$('#i369')) return;
+  $('#i369').value=S.settings.intention369||'';
+  var p=d.practice369||{morning:0,midday:0,evening:0};
+  $('#p369Rows').innerHTML=P369.map(function(x){
+    var k=x[0],target=x[1],n=Math.min(target,+p[k]||0),done=n>=target;
+    return '<div class="row" style="align-items:center;gap:10px;margin-top:8px">'+
+      '<span class="tag" style="width:64px;text-transform:capitalize">'+k+'</span>'+
+      '<span class="mono" style="min-width:38px">'+n+' / '+target+'</span>'+
+      '<button class="btn'+(done?'':' primary')+'" data-369="'+k+'" data-369-max="'+target+'"'+
+      (done?' disabled':'')+' style="padding:4px 10px">'+(done?'done':'+1')+'</button></div>'
+  }).join('');
+}
+
+/* ---- Amānah · the Trust (Q 33:72). Constructed practice (class D):
+   log each piece of work handed to AI, whether you drafted or forecast
+   your own answer first, and whether you checked what came back. It is
+   not scored and carries no weight in the index; it is a record of
+   where judgment went. ---- */
+function amanahStats(keys){
+  var n=0,first=0,chk=0;
+  keys.forEach(function(k){ var d=S.days[k]; if(!d||d.synthetic||!d.amanah) return;
+    d.amanah.forEach(function(a){ n++; if(a.first) first++; if(a.checked) chk++ }) });
+  return {n:n,first:first,chk:chk};
+}
+function renderAmanah(d){
+  if(!$('#amanahList')) return;
+  var L=d.amanah||[];
+  $('#amanahList').innerHTML=L.length? L.map(function(a,i){
+    return '<div class="row" style="align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap">'+
+      '<span class="small" style="flex:1;min-width:0">'+esc(a.t)+'</span>'+
+      '<span class="pill '+(a.first?'good':'warn')+'">'+(a.first?'mine first':'no draft')+'</span>'+
+      '<span class="pill '+(a.checked?'good':'warn')+'">'+(a.checked?'checked':'unchecked')+'</span>'+
+      '<button class="btn" data-delamanah="'+i+'" style="padding:2px 8px" aria-label="Remove">✕</button></div>'}).join('')
+    : '<div class="tiny" style="margin-top:8px">Nothing handed over today.</div>';
+  var w=amanahStats(recentKeys(7,CUR));
+  txt('#amanahWeek', w.n? 'Last 7 days: '+w.n+' handed over · '+w.first+' with your own answer first · '+w.chk+' checked'
+    : 'Last 7 days: nothing logged yet.');
+}
 function renderPrayers(d,dt){
   if(!$('#prayerGrid')) return;
   var pt=prayerTimes(dt),W=windows(pt);
@@ -494,7 +560,8 @@ function renderPrayers(d,dt){
     g+='<rect x="'+(X(9+i*1.2)-2)+'" y="56" width="4" height="14" fill="var(--gold)" opacity=".8"/>';
   }
   if(isGymDay(CUR)){
-    var ga=X(+S.settings.gymHour), gb=X(+S.settings.gymHour+1.5);
+    var gh0=gymHourFor(parseISO(CUR).getDay());
+    var ga=X(gh0), gb=X(gh0+1.5);
     g+='<rect x="'+ga+'" y="52" width="'+(gb-ga)+'" height="7" fill="var(--good)" opacity=".8"/>';
     g+='<text x="'+(ga+4)+'" y="70" fill="var(--good)" font-size="9" font-family="ui-monospace,monospace">gym</text>';
   }
@@ -823,7 +890,7 @@ function renderSettings(){
 /* No Ledger entry: that page is not published. This repo is public, so the
    intoxicant ledger lives only on a working branch and is never deployed. */
 var NAV=[['','Dashboard'],['day/','Day'],['khudi/','Khudī'],['badan/','Badan'],
-         ['record/','Record']];
+         ['money/','Money'],['record/','Record']];
 /* ---- khudi force diagram ---- */
 function renderForceDiagram(){
   var el=$('#forceDiagram'); if(!el) return;
@@ -905,7 +972,7 @@ function renderAll(){
   var d=day(CUR),dt=parseISO(CUR);
   renderNav(); renderDayBar(); renderToday(); renderPrayers(d,dt); renderMeasures(d); renderFriction(d);
   renderHyperLog(); renderLedgerToday(d); renderReference(); renderLadder(); renderPhases();
-  renderTrend(); renderSettings(); renderBadan(); renderDash(); renderForceDiagram();
+  renderTrend(); renderSettings(); renderBadan(); renderSession(); renderHealth(); renderDash(); renderDashWorkout(); renderJarvis(); renderForceDiagram();
 }
 
 /* ==================================================================
@@ -954,14 +1021,14 @@ function renderDash(){
    {k:'Days closed',v:closed14,u:'/14',href:'day/',
     note:closed14>=12?'audit trail complete':closed14>=7?'holding':'the record has gaps'},
    {k:'Next session',v:ng?(ng===todayK()?'today':DOW[parseISO(ng).getDay()]):'—',u:'',href:'badan/',
-    note:ng?hm(S.settings.gymHour)+' · '+((ROT[parseISO(ng).getDay()]||{}).n||''):'no training days set'},
+    note:ng?hm(gymHourFor(parseISO(ng).getDay()))+' · '+gymRotFor(ng).n:'no training days set'},
    {k:'Training 28d',v:sched?Math.round(done/sched*100):'—',u:sched?'%':'',href:'badan/',
     note:sched?done+' of '+sched+' sessions':'nothing scheduled'},
    {k:'Calibration',v:pairs.length>=3?(mean(pairs)>0?'+':'')+mean(pairs).toFixed(1):'—',u:'',href:'record/',
     note:pairs.length>=3?(mean(pairs)<-4?'over-forecasting yourself':mean(pairs)>4?'under-forecasting':'well calibrated')
       :'needs '+(3-pairs.length)+' more forecast days'},
-   {k:'Best 50',v:Math.round(B50.reduce(function(a,x){return a+(+(S.best50||{})[x.id]||0)},0)/25*100),u:'%',href:'badan/',
-    note:'composite of five standards'}
+   {k:'Best 50',v:Math.round(B50.reduce(function(a,x){return a+(+(S.best50||{})[x.id]||0)},0)/(B50.length*5)*100),u:'%',href:'badan/',
+    note:'composite of '+B50.length+' standards'}
   ];
   $('#dashGrid').innerHTML=tiles.map(function(t){
     var root=document.body.getAttribute('data-root')||'';
@@ -1001,6 +1068,13 @@ document.addEventListener('click',function(e){
   if(t.hasAttribute('data-fog')){ day(CUR).weed.fog=+t.getAttribute('data-fog'); touch(); return }
   if(t.hasAttribute('data-path')){ S.settings.path=t.getAttribute('data-path'); touch(); return }
   if(t.hasAttribute('data-delsess')){ day(CUR).weed.sessions.splice(+t.getAttribute('data-delsess'),1); touch(); return }
+  if(t.hasAttribute('data-delamanah')){ day(CUR).amanah.splice(+t.getAttribute('data-delamanah'),1); touch(); return }
+  if(t.id==='amanahAdd'){ var at=$('#amanahTask'),tv=(at.value||'').trim(); if(!tv) return;
+    day(CUR).amanah.push({t:tv.slice(0,140),first:$('#amanahFirst').checked,checked:$('#amanahChecked').checked});
+    at.value=''; $('#amanahFirst').checked=false; $('#amanahChecked').checked=false; touch(); return }
+  if(t.hasAttribute('data-369')){
+    var k369=t.getAttribute('data-369'),max369=+t.getAttribute('data-369-max');
+    var p369=day(CUR).practice369; p369[k369]=Math.min(max369,(+p369[k369]||0)+1); touch(); return }
 });
 
 document.addEventListener('change',function(e){
@@ -1018,6 +1092,7 @@ on('#fcInput','change',function(e){var v=e.target.value;
   day(CUR).forecast= v===''? null : clamp(+v,0,100); touch()});
 on('#oneThing','input',function(e){day(CUR).oneThing=e.target.value; save()});
 on('#oneThingDone','change',function(e){day(CUR).oneThingDone=e.target.checked; touch()});
+on('#i369','input',function(e){S.settings.intention369=e.target.value; save()});
 on('#hyper','input',function(e){day(CUR).hyper=e.target.value; save()});
 ['#mShukr','#mKhata','#mKal'].forEach(function(sel){
   on(sel,'input',function(e){
@@ -1116,6 +1191,41 @@ on('#exportBtn','click',function(){
   var blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download='mizan-'+todayK()+'.json'; a.click(); URL.revokeObjectURL(a.href)});
+
+/* ---- .ics export: the instrument's schedule as calendar events, for apps
+   that aren't already carrying it. Floating local times, no TZID — every
+   calendar app treats them as the device's local time, which is what a
+   daily prompt should be. Prompt times match the owner's Google Calendar
+   so a second import stays consistent with the first. ---- */
+var ICS_PROMPTS=[
+  ['3-6-9 · morning — write the intention 3×',6,35,10],
+  ['3-6-9 · midday — write the intention 6×',12,30,10],
+  ['3-6-9 · evening — write the intention 9×',21,45,10],
+  ['Mīzān · nightly close — muḥāsaba',21,55,15]];
+var ICS_BYDAY=['SU','MO','TU','WE','TH','FR','SA'];
+function icsStamp(d){return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'T'+pad(d.getHours())+pad(d.getMinutes())+'00'}
+function icsEvent(uid,summary,start,minutes,rrule){
+  var end=new Date(start.getTime()+minutes*60000);
+  return ['BEGIN:VEVENT','UID:'+uid+'@mizan','DTSTAMP:'+icsStamp(new Date()),
+    'DTSTART:'+icsStamp(start),'DTEND:'+icsStamp(end),'RRULE:'+rrule,
+    'SUMMARY:'+summary,'TRANSP:TRANSPARENT',
+    'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:'+summary,'END:VALARM',
+    'END:VEVENT'].join('\r\n')}
+function buildIcs(){
+  var now=new Date(),ev=[];
+  (S.settings.gymDays||[]).forEach(function(dow){
+    var h=gymHourFor(dow),d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+((dow-now.getDay()+7)%7));
+    d.setHours(Math.floor(h),Math.round((h%1)*60),0,0);
+    ev.push(icsEvent('gym-'+dow,'Training session',d,90,'FREQ=WEEKLY;BYDAY='+ICS_BYDAY[dow]))});
+  ICS_PROMPTS.forEach(function(p,i){
+    var d=new Date(now.getFullYear(),now.getMonth(),now.getDate(),p[1],p[2],0,0);
+    ev.push(icsEvent('prompt-'+i,p[0],d,p[3],'FREQ=DAILY'))});
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Mizan//self-audit//EN','CALSCALE:GREGORIAN',
+    'X-WR-CALNAME:Mīzān'].concat(ev,['END:VCALENDAR']).join('\r\n')+'\r\n'}
+on('#icsBtn','click',function(){
+  var blob=new Blob([buildIcs()],{type:'text/calendar'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='mizan-schedule.ics'; a.click(); URL.revokeObjectURL(a.href)});
 on('#importBtn','click',function(){$('#importFile').click()});
 on('#importFile','change',function(e){
   var f=e.target.files[0]; if(!f) return;
@@ -1128,9 +1238,10 @@ on('#importFile','change',function(e){
 function load2(){ var d=defaults();
   S.settings=Object.assign({},d.settings,S.settings||{});
   S.settings.weights=Object.assign({},DEFW,S.settings.weights||{});
+  S.settings.gymHourByDay=S.settings.gymHourByDay||{};
   S.days=S.days||{}; S.urges=S.urges||[]; S.ships=S.ships||{};
   S.measures=S.measures||[]; S.best50=S.best50||{};
-  if(!Array.isArray(S.settings.gymDays)) S.settings.gymDays=[0,2,4,6] }
+  if(!Array.isArray(S.settings.gymDays)) S.settings.gymDays=[0,1,6] }
 on('#wipeBtn','click',function(){
   if(confirm('Erase every entry permanently? Export first if you want a copy.')){
     localStorage.removeItem(KEY); S=defaults(); touch()}});
@@ -1145,6 +1256,390 @@ on('#themeBtn','click',function(){
   renderAll();
 });
 
+/* ==================================================================
+   SESSION PLAYER — a guided workout where the movement, the clock and
+   the music are one timeline. Everything is counted in BEATS, not
+   seconds: a block is a whole number of bars, every change lands on a
+   downbeat, and every rep starts on a beat. That is what "in sync"
+   means here, and it is why the beat is generated rather than streamed:
+   a streamed track cannot be made to change on the downbeat of a set.
+   No network. Web Audio for the beat and cues, the device's own local
+   voices for the announcements, and a screen wake lock while it runs.
+   ================================================================== */
+/* kind: work | hold | rest | stretch.  cad: beats per rep (0 = no rep count). */
+var MOVES={
+ march:{n:'March in place',k:'work',cad:2,c:'Knees up, arms swinging. Land every step on the beat.'},
+ armc:{n:'Arm circles',k:'work',cad:4,c:'Small to big. Reverse direction halfway.'},
+ hipc:{n:'Hip circles',k:'work',cad:4,c:'Hands on hips, slow and wide. Reverse halfway.'},
+ sqbw:{n:'Bodyweight squat',k:'work',cad:4,c:'Two beats down, two up. Hips back, chest up, heels down.'},
+ inch:{n:'Inchworm to plank',k:'work',cad:8,c:'Walk out to plank, walk back. Soft knees if the hamstrings are tight.'},
+ wgs:{n:'World’s greatest stretch',k:'stretch',cad:8,c:'Lunge, elbow to instep, rotate open. Alternate sides each rep.'},
+ sq:{n:'Squat',k:'work',cad:4,c:'Two down, two up. Add a weight held at the chest if bodyweight is easy.'},
+ lunge:{n:'Reverse lunge, alternating',k:'work',cad:4,c:'Step back, back knee toward the floor, drive up through the front heel.'},
+ bridge:{n:'Glute bridge',k:'work',cad:4,c:'Drive through the heels, squeeze at the top for the second beat.'},
+ calf:{n:'Calf raise',k:'work',cad:2,c:'Up on one beat, down on the next. Full range.'},
+ push:{n:'Push-up',k:'work',cad:4,c:'Two down, two up. Body in one line. Knees down is fine — keep the tempo.'},
+ pike:{n:'Pike push-up',k:'work',cad:4,c:'Hips high, head toward the floor between the hands.'},
+ tap:{n:'Plank shoulder taps',k:'work',cad:2,c:'Wide feet, hips still. One tap per beat.'},
+ lat:{n:'Lateral raise',k:'work',cad:4,c:'Light dumbbells or a band. Raise to shoulder height, lower slowly.'},
+ row:{n:'Row',k:'work',cad:4,c:'Inverted row under a table or a band row. Squeeze the shoulder blades at the top.'},
+ sman:{n:'Superman hold',k:'hold',cad:0,c:'Arms and legs lifted, neck long. Breathe.'},
+ hollow:{n:'Hollow body hold',k:'hold',cad:0,c:'Lower back pressed down. Bend the knees to make it easier.'},
+ side:{n:'Side plank',k:'hold',cad:0,c:'Switch sides at the halfway call.'},
+ burpee:{n:'Burpee',k:'work',cad:8,c:'Step back instead of jumping if the shoulders need it. Keep the beat, not the speed.'},
+ gm:{n:'Good morning',k:'work',cad:4,c:'Hands behind the head, hinge at the hips, flat back.'},
+ climb:{n:'Mountain climbers',k:'work',cad:1,c:'One knee per beat. Hips level with the shoulders.'},
+ plank:{n:'Plank',k:'hold',cad:0,c:'Elbows under shoulders, glutes tight.'},
+ child:{n:'Child’s pose',k:'stretch',cad:0,c:'Knees wide, arms long. Breathe into the back.'},
+ hamL:{n:'Hamstring stretch — left',k:'stretch',cad:0,c:'Seated or lying with a strap. Long spine, no bouncing.'},
+ hamR:{n:'Hamstring stretch — right',k:'stretch',cad:0,c:'Same on the right.'},
+ hipL:{n:'Hip flexor stretch — left',k:'stretch',cad:0,c:'Half-kneel, left knee down, tuck the pelvis, lean forward gently.'},
+ hipR:{n:'Hip flexor stretch — right',k:'stretch',cad:0,c:'Right knee down.'},
+ chest:{n:'Chest stretch',k:'stretch',cad:0,c:'Forearm on a doorframe, turn away slowly. Switch arms halfway.'},
+ figL:{n:'Figure-four — left',k:'stretch',cad:0,c:'Lying, left ankle over right knee, pull the right thigh in.'},
+ figR:{n:'Figure-four — right',k:'stretch',cad:0,c:'Right ankle over left knee.'},
+ breathe:{n:'Lie still and breathe',k:'stretch',cad:0,c:'In for four beats, out for four. Let the heart rate come down.'}
+};
+var CIRCUIT={6:['sq','lunge','bridge','calf'],0:['push','pike','tap','lat'],2:['row','sman','hollow','side'],
+  4:['lunge','burpee','gm','climb'],x:['sq','push','bridge','plank']};
+var WARM=[['march',45],['armc',30],['hipc',30],['sqbw',45],['inch',45],['wgs',60]];
+var COOL=[['child',45],['hamL',40],['hamR',40],['hipL',40],['hipR',40],['chest',40],['figL',40],['figR',40],['breathe',60]];
+var MUSIC_MODES=[['beat','Built-in beat'],['own','My own music'],['silent','Voice only']];
+
+function sessionPrefs(){ var p=S.settings.session=S.settings.session||{};
+  if(!p.mode) p.mode='beat'; if(!p.bpm) p.bpm=120; if(!p.rounds) p.rounds=3; if(p.voice==null) p.voice=true; return p }
+/* The plan, in seconds; buildTimeline turns it into beats. */
+function sessionPlan(k){
+  var dow=parseISO(k).getDay(),rot=gymRotFor(k),p=sessionPrefs(),out=[],c=CIRCUIT[ROT[dow]?dow:'x'];
+  WARM.forEach(function(w){out.push({m:w[0],s:w[1],ph:'warm'})});
+  for(var r=1;r<=p.rounds;r++) c.forEach(function(id,i){
+    out.push({m:id,s:40,ph:'round',round:r});
+    if(!(r===p.rounds&&i===c.length-1)) out.push({m:'_rest',s:i===c.length-1?60:20,ph:'round'});
+  });
+  if(rot.skill&&rot.skill!=='—') for(var j=1;j<=3;j++){
+    out.push({m:'_skill',s:25,ph:'skill',name:rot.skill,set:j});
+    out.push({m:'_rest',s:j===3?30:35,ph:'skill'});
+  }
+  COOL.forEach(function(w){out.push({m:w[0],s:w[1],ph:'cool'})});
+  return out;
+}
+function blockMove(b){
+  if(b.m==='_rest') return {n:'Rest',k:'rest',cad:0,c:'Shake it out. Breathe through the nose.'};
+  if(b.m==='_skill') return {n:b.name+' — set '+b.set,k:'hold',cad:0,c:'Skill practice: the hardest progression you can hold cleanly. Stop the set the moment form goes.'};
+  return MOVES[b.m];
+}
+function phaseBpm(ph,mv){ var p=sessionPrefs(),w=+p.bpm||120;
+  if(mv.k==='stretch'||ph==='cool') return p.mode==='own'?w:64;
+  if(ph==='warm') return p.mode==='own'?w:Math.round(w*0.9);
+  if(ph==='skill') return p.mode==='own'?w:90;
+  return w }
+/* Every block is a whole number of 4-beat bars, so transitions land on a downbeat. */
+function buildTimeline(k){
+  var t=[],beat=0;
+  sessionPlan(k).forEach(function(b){ var mv=blockMove(b),bpm=phaseBpm(b.ph,mv);
+    var bars=Math.max(2,Math.round(b.s*bpm/60/4));
+    t.push({b:b,mv:mv,bpm:bpm,start:beat,beats:bars*4,secs:bars*4*60/bpm}); beat+=bars*4 });
+  return t;
+}
+function timelineMins(t){ return Math.round(t.reduce(function(a,x){return a+x.secs},0)/60) }
+
+function renderSession(){
+  var el=$('#sessionCard'); if(!el) return;
+  var p=sessionPrefs(),t=buildTimeline(CUR),rot=gymRotFor(CUR),train=isGymDay(CUR);
+  var ph={warm:0,round:0,skill:0,cool:0}; t.forEach(function(x){ph[x.b.ph]+=x.secs});
+  el.innerHTML='<div class="card flat" style="padding:16px">'+
+    '<div class="spread" style="flex-wrap:wrap;gap:10px"><div><p class="eyebrow" style="margin-bottom:4px">Guided session · '+timelineMins(t)+' min</p>'+
+    '<div style="font-weight:600">'+(train?esc(rot.n):'Full body — not a scheduled day, still counts as moving')+'</div></div>'+
+    '<button class="btn primary" id="sessStart">▶ Start session</button></div>'+
+    '<div class="grid g2" style="gap:10px;margin-top:12px">'+
+      '<div><div class="tag" style="margin-bottom:6px">Music</div><div class="seg sm" id="sessMode">'+MUSIC_MODES.map(function(m){
+        return '<button data-smode="'+m[0]+'" class="'+(p.mode===m[0]?'on':'')+'">'+m[1]+'</button>'}).join('')+'</div></div>'+
+      '<div><div class="tag" style="margin-bottom:6px">Rounds</div><div class="seg sm">'+[1,2,3,4].map(function(n){
+        return '<button data-srounds="'+n+'" class="'+(p.rounds===n?'on':'')+'">'+n+'</button>'}).join('')+'</div></div>'+
+    '</div>'+
+    '<div class="spread" style="margin-top:12px;gap:10px;flex-wrap:wrap"><label class="fl" for="sessBpm" style="margin:0">Work tempo · <b id="sessBpmV">'+p.bpm+'</b> BPM</label>'+
+      '<div class="btn-row"><input type="range" id="sessBpm" min="90" max="140" step="2" value="'+p.bpm+'" style="width:160px" />'+
+      (p.mode==='own'?'<button class="btn" id="sessTap">Tap to the song</button>':'')+'</div></div>'+
+    '<label class="chk"><input type="checkbox" id="sessVoice" '+(p.voice?'checked':'')+' /> Voice calls the next move</label>'+
+    '<div class="tiny">'+(p.mode==='beat'?'The beat is generated on this device and every rep, set and rest change lands on it.'
+      : p.mode==='own'?'Play your playlist in another app, then tap along to the first song (or set its BPM) so the rep clicks land on its beat. Pick songs near one tempo — 118–128 suits strength work. The app plays only quiet cue clicks over your music.'
+      : 'No beat — voice and countdown beeps only. Reps are still paced at the tempo above.')+'</div>'+
+    '<ul class="session-list">'+[['Warm-up',ph.warm],['Rounds · '+p.rounds+'× '+(CIRCUIT[ROT[parseISO(CUR).getDay()]?parseISO(CUR).getDay():'x']).map(function(id){return MOVES[id].n}).join(' · '),ph.round],
+      ['Skill block'+(rot.skill&&rot.skill!=='—'?' · '+esc(rot.skill):''),ph.skill],['Stretch & cool-down',ph.cool]]
+      .filter(function(r){return r[1]>0}).map(function(r){return '<li><span>'+r[0]+'</span><span>'+Math.round(r[1]/60)+' min</span></li>'}).join('')+'</ul>'+
+    '<div class="tiny" style="margin-top:8px">Finishing the session marks today '+(train?'done':'as moved')+' and logs the minutes. Stop any movement that hurts — this is general programming, not advice for a specific body.</div>'+
+  '</div>';
+  on('#sessStart','click',function(){ sessionStart() });
+  if(location.hash==='#workout'&&!renderSession.landed){ renderSession.landed=true;
+    setTimeout(function(){ var c=$('#sessionCard'); if(c){ c.scrollIntoView({block:'start'}); c.firstChild.style.boxShadow='0 0 0 2px var(--accent)' } },60) }
+  on('#sessBpm','input',function(e){ sessionPrefs().bpm=+e.target.value; txt('#sessBpmV',e.target.value) });
+  on('#sessBpm','change',function(){ touch() });
+  on('#sessVoice','change',function(e){ sessionPrefs().voice=e.target.checked; save() });
+  var taps=[]; on('#sessTap','click',function(){ var n=performance.now(); taps=taps.filter(function(x){return n-x<3000}); taps.push(n);
+    if(taps.length>=4){ var iv=[]; for(var i=1;i<taps.length;i++) iv.push(taps[i]-taps[i-1]);
+      var b=clamp(Math.round(60000/median(iv)),70,180); sessionPrefs().bpm=b; txt('#sessBpmV',b); $('#sessBpm').value=clamp(b,90,140); save() } });
+}
+
+/* ---- audio: a lookahead scheduler on the AudioContext clock ---- */
+var PL=null;
+function plAudio(){
+  var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return null;
+  var ctx=new AC(),master=ctx.createGain(); master.gain.value=0.9; master.connect(ctx.destination);
+  var nb=ctx.createBuffer(1,ctx.sampleRate*0.3,ctx.sampleRate),d=nb.getChannelData(0);
+  for(var i=0;i<d.length;i++) d[i]=Math.random()*2-1;
+  return {ctx:ctx,master:master,noise:nb};
+}
+function tone(A,t,f,dur,vol,type,f2){ var o=A.ctx.createOscillator(),g=A.ctx.createGain();
+  o.type=type||'sine'; o.frequency.setValueAtTime(f,t); if(f2) o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+  g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  o.connect(g); g.connect(A.master); o.start(t); o.stop(t+dur+0.02) }
+function noiseHit(A,t,dur,vol,hp){ var s=A.ctx.createBufferSource(),f=A.ctx.createBiquadFilter(),g=A.ctx.createGain();
+  s.buffer=A.noise; f.type='highpass'; f.frequency.value=hp; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(0.0008,t+dur);
+  s.connect(f); f.connect(g); g.connect(A.master); s.start(t); s.stop(t+dur+0.02) }
+var BASS=[55,55,65.41,49];  // A, A, C, G — one root per bar, four-bar loop
+function scheduleBeat(A,t,blk,bi,mode){
+  var inBlk=bi-blk.start,pos=inBlk%4,bar=Math.floor(bi/4),k=blk.mv.k,spb=60/blk.bpm,left=blk.beats-inBlk;
+  if(mode==='beat'){
+    if(k==='stretch'){ if(pos===0) tone(A,t,BASS[bar%4]*4,spb*3.6,0.05,'sine'),tone(A,t,BASS[bar%4]*6,spb*3.6,0.035,'sine') }
+    else if(k==='rest'){ noiseHit(A,t,0.04,0.05,7000); if(pos===0) tone(A,t,BASS[bar%4],spb*0.9,0.12,'triangle') }
+    else { if(pos===0||pos===2) tone(A,t,120,0.18,0.9,'sine',45);
+      if(pos===1||pos===3) noiseHit(A,t,0.14,0.35,1800);
+      noiseHit(A,t,0.03,0.12,8000); noiseHit(A,t+spb/2,0.03,0.07,8000);
+      if(pos===0) tone(A,t,BASS[bar%4],spb*1.8,0.25,'triangle') }
+  } else if(mode==='own'&&k!=='rest'&&k!=='stretch') noiseHit(A,t,0.02,0.08,9000);
+  // rep cue: a bright blip on the first beat of each rep
+  if(blk.mv.cad&&inBlk%blk.mv.cad===0&&left>blk.mv.cad-1) tone(A,t,1320,0.07,mode==='beat'?0.18:0.22,'square');
+  // last three beats before a change: rising pips; downbeat of a new block: a bell
+  if(left<=3) tone(A,t,660+(3-left)*220,0.12,0.25,'sine');
+  if(inBlk===0) tone(A,t,1760,0.5,0.22,'sine');
+}
+function say(text){ if(!sessionPrefs().voice||!window.speechSynthesis) return;
+  try{ var v=speechSynthesis.getVoices().filter(function(x){return x.localService&&/^en/i.test(x.lang)});
+    // local voices only: an empty list (voices still loading) means stay silent, never the browser's default
+    if(!v.length) return; var u=new SpeechSynthesisUtterance(text); u.voice=v[0];
+    u.rate=1.05; speechSynthesis.cancel(); speechSynthesis.speak(u) }catch(e){} }
+
+function sessionStart(){
+  var t=buildTimeline(CUR),A=plAudio(),p=sessionPrefs();
+  PL={t:t,A:A,mode:p.mode,bi:0,next:0,queue:[],paused:false,startedAt:Date.now(),activeMs:0,lastTick:performance.now(),
+      total:t[t.length-1].start+t[t.length-1].beats,done:{},lock:null,cur:-1,beatShown:-1};
+  if(A){ A.ctx.resume(); PL.next=A.ctx.currentTime+0.15 }
+  try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){PL&&(PL.lock=l)}).catch(function(){}) }catch(e){}
+  var el=$('#player'); if(!el){ el=document.createElement('div'); el.id='player'; el.className='player'; document.body.appendChild(el) }
+  el.hidden=false; document.body.style.overflow='hidden';
+  el.innerHTML='<div class="pl-top"><div class="tag" id="plPhase">—</div><div class="mono tiny" id="plElapsed">0:00</div></div>'+
+    '<div class="pl-bar"><i id="plBar"></i></div>'+
+    '<div class="pl-main"><div class="pl-kind" id="plKind">—</div><div class="pl-name" id="plName">—</div>'+
+    '<div class="pl-cue" id="plCue"></div><div class="pl-time" id="plTime">0:00</div>'+
+    '<div class="pl-beats" id="plBeats"><b></b><b></b><b></b><b></b></div><div class="pl-rep" id="plRep"></div>'+
+    '<div class="pl-next" id="plNext"></div></div>'+
+    '<div class="pl-ctl"><button class="btn" id="plPrev">⏮ back</button><button class="btn primary" id="plPause">❚❚ pause</button>'+
+    '<button class="btn" id="plSkip">skip ⏭</button><button class="btn danger" id="plEnd">end</button></div>';
+  $('#plPause').onclick=sessionPause; $('#plSkip').onclick=function(){sessionJump(+1)};
+  $('#plPrev').onclick=function(){sessionJump(-1)}; $('#plEnd').onclick=function(){sessionEnd(false)};
+  say('Starting. '+t[0].mv.n+'.');
+  PL.timer=setInterval(sessionTick,25);
+}
+function blockAt(bi){ var t=PL.t; for(var i=t.length-1;i>=0;i--) if(bi>=t[i].start) return i; return 0 }
+function sessionTick(){
+  if(!PL) return; var now=performance.now(),A=PL.A;
+  /* Active time follows the clock the timeline runs on. With audio that is
+     AudioContext.currentTime, which stops whenever the context is suspended
+     or interrupted, so wall-clock time can never be credited to a frozen
+     session. performance.now() is only the fallback when there is no audio. */
+  if(A){ var at=A.ctx.currentTime; if(PL.lastAudio!=null&&!PL.paused) PL.activeMs+=Math.max(0,at-PL.lastAudio)*1000; PL.lastAudio=at }
+  else if(!PL.paused) PL.activeMs+=now-PL.lastTick;
+  PL.lastTick=now;
+  if(PL.paused) return;
+  var clock=A?A.ctx.currentTime:PL.activeMs/1000;
+  if(!A&&PL.next===0) PL.next=clock;
+  // schedule ahead
+  while(PL.bi<PL.total&&PL.next<clock+0.12){
+    var i=blockAt(PL.bi),blk=PL.t[i];
+    if(A) scheduleBeat(A,PL.next,blk,PL.bi,PL.mode);
+    PL.queue.push({at:PL.next,bi:PL.bi,i:i});
+    PL.next+=60/blk.bpm; PL.bi++;
+  }
+  // render beats whose time has come
+  while(PL.queue.length&&PL.queue[0].at<=clock){ var q=PL.queue.shift(); sessionShow(q) }
+  if(PL.bi>=PL.total&&!PL.queue.length&&clock>=PL.next) sessionEnd(true);
+}
+function fmt(s){ s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+':'+pad(s%60) }
+function sessionShow(q){
+  var blk=PL.t[q.i],inBlk=q.bi-blk.start,mv=blk.mv,left=blk.beats-inBlk,spb=60/blk.bpm;
+  if(q.i!==PL.cur){ PL.cur=q.i; PL.done[q.i]=1;
+    var kind=mv.k==='rest'?'rest':mv.k==='stretch'?'stretch':'';
+    $('#plKind').className='pl-kind '+kind;
+    txt('#plKind',(mv.k==='rest'?'Rest':mv.k==='stretch'?'Stretch':mv.k==='hold'?'Hold':'Work')+(blk.b.round?' · round '+blk.b.round:'')+' · '+blk.bpm+' bpm');
+    txt('#plName',mv.n); txt('#plCue',mv.c);
+    txt('#plPhase',{warm:'Warm-up',round:'Rounds',skill:'Skill block',cool:'Stretch & cool-down'}[blk.b.ph]+' · block '+(q.i+1)+' of '+PL.t.length);
+    var nx=PL.t[q.i+1]; txt('#plNext',nx?'Next: '+nx.mv.n+' · '+fmt(nx.secs):'Last block');
+    if(inBlk===0&&q.i>0) say(mv.k==='rest'?'Rest. Next, '+(nx?nx.mv.n:'finish'):'Go. '+mv.n);
+  }
+  if(left===8&&PL.t[q.i+1]&&mv.k!=='rest') say('Next, '+PL.t[q.i+1].mv.n);
+  if(inBlk===Math.floor(blk.beats/2)&&/side|switch|Reverse/i.test(mv.c)) say('Switch');
+  txt('#plTime',fmt(left*spb));
+  var bs=$$('#plBeats b'); bs.forEach(function(b,j){b.className=j===inBlk%4?('on'+(j===0?' one':'')):''});
+  if(mv.cad){ var rep=Math.floor(inBlk/mv.cad)+1,ph=inBlk%mv.cad;
+    txt('#plRep',(mv.cad>=2?(ph<mv.cad/2?'▼ DOWN':'▲ UP'):'●')+'  ·  rep '+rep) }
+  else txt('#plRep',mv.k==='stretch'?(Math.floor(inBlk/4)%2?'exhale':'inhale'):'');
+  $('#plBar').style.width=(q.bi/PL.total*100).toFixed(1)+'%';
+  txt('#plElapsed',fmt(PL.activeMs/1000)+' / '+fmt(PL.t.reduce(function(a,x){return a+x.secs},0)));
+}
+function sessionPause(){
+  if(!PL) return; PL.paused=!PL.paused;
+  if(PL.A) PL.A.ctx[PL.paused?'suspend':'resume']();
+  txt('#plPause',PL.paused?'▶ resume':'❚❚ pause');
+  if(PL.paused) say('Paused');
+}
+function sessionJump(dir){
+  if(!PL) return; var c=PL.cur<0?0:PL.cur;
+  if(dir>0&&c===PL.t.length-1) return sessionEnd(true);
+  var i=clamp(c+dir,0,PL.t.length-1);
+  PL.bi=PL.t[i].start; PL.queue=[]; PL.cur=-1;
+  var clock=PL.A?PL.A.ctx.currentTime:PL.activeMs/1000; PL.next=clock+0.08;
+  if(PL.A){ /* drop already-scheduled sounds by swapping the output */ 
+    try{ PL.A.master.disconnect() }catch(e){} PL.A.master=PL.A.ctx.createGain(); PL.A.master.gain.value=0.9; PL.A.master.connect(PL.A.ctx.destination) }
+  say(PL.t[i].mv.n);
+}
+function sessionEnd(finished){
+  if(!PL) return; var P=PL; PL=null; clearInterval(P.timer);
+  try{ if(P.A) P.A.ctx.close() }catch(e){} try{ if(P.lock) P.lock.release() }catch(e){}
+  try{ speechSynthesis.cancel() }catch(e){}
+  var mins=Math.floor(P.activeMs/60000),blocks=Object.keys(P.done).length;
+  var el=$('#player'); document.body.style.overflow='';
+  var d=day(CUR); d.gym=d.gym||{};
+  // Counted by time actually worked, not by reaching the end: skipping to the
+  // last block is not a session. Ten minutes of running clock is the floor.
+  var counts=P.activeMs>=600000;  // the floor is on real time, before any rounding
+  if(counts){
+    d.gym.sessionMin=(+d.gym.sessionMin||0)+mins; d.gym.blocks=blocks;
+    if(isGymDay(CUR)) d.gym.status='done'; else d.moved=true;
+  }
+  touch();
+  if(el){ el.innerHTML='<div class="pl-main"><div class="pl-kind">'+(finished?'Session complete':'Session ended')+'</div>'+
+    '<div class="pl-name">'+mins+' min · '+blocks+' of '+P.t.length+' blocks</div>'+
+    '<div class="pl-cue">'+(counts?(isGymDay(CUR)?'Logged as done on today’s sheet.':'Logged as moved on today’s sheet.'):'Under ten minutes — not logged. Nothing is lost; start again when you can.')+'</div>'+
+    '<div class="pl-ctl"><button class="btn primary" id="plClose">close</button></div></div>';
+    $('#plClose').onclick=function(){ el.hidden=true; el.innerHTML='' } }
+  if(finished&&counts) say('Done. Well held.');
+}
+on('#sessionCard','click',function(e){
+  var b=e.target.closest('[data-smode],[data-srounds]'); if(!b) return; var p=sessionPrefs();
+  if(b.hasAttribute('data-smode')) p.mode=b.getAttribute('data-smode'); else p.rounds=+b.getAttribute('data-srounds');
+  touch();
+});
+document.addEventListener('visibilitychange',function(){ if(document.hidden&&PL&&!PL.paused&&!PL.A) sessionPause() });
+
+/* Today's workout, on the front page. The player lives on Badan (it needs the
+   day's rotation and the training log); this card is the door to it, so the
+   workout is the first thing the app shows rather than a section to find. */
+function renderDashWorkout(){
+  var el=$('#dashWorkout'); if(!el) return;
+  var k=todayK(),t=buildTimeline(k),rot=gymRotFor(k),train=isGymDay(k),d=S.days[k]||{},g=d.gym||{};
+  var dow=parseISO(k).getDay(),moves=(CIRCUIT[ROT[dow]?dow:'x']).map(function(id){return MOVES[id].n});
+  var done=+g.sessionMin>0||g.status==='done';
+  el.innerHTML='<div class="card" style="border-color:'+(done?'var(--good)':'var(--accent)')+'">'+
+    '<div class="spread" style="flex-wrap:wrap;gap:12px"><div>'+
+      '<p class="eyebrow" style="margin-bottom:4px">Today’s workout · '+timelineMins(t)+' min</p>'+
+      '<div style="font-size:1.25rem;font-weight:700">'+(train?esc(rot.n):'Full body')+'</div>'+
+      '<div class="small" style="margin-top:4px">Warm-up → '+moves.join(' · ')+' → stretch</div>'+
+      (done?'<div class="pill good" style="margin-top:8px">done today'+(g.sessionMin?' · '+g.sessionMin+' min':'')+'</div>'
+           :'<div class="tiny" style="margin-top:6px">Every move timed to the beat, with a voice calling the next one. Sound on.</div>')+
+    '</div>'+
+    '<a class="btn primary" href="badan/#workout" style="font-size:.9rem;padding:14px 20px">'+(done?'Go again':'▶ Start today’s workout')+'</a></div></div>';
+}
+/* ==================================================================
+   JARVIS DOOR — one tap from a compartment to the assistant. Builds a
+   short brief from what is on THIS device and opens claude.ai with the
+   question already asked. Nothing is sent anywhere until you tap; the
+   brief goes only to your own Claude account. Read-only by design: the
+   prompt itself carries the guardrails.
+   ================================================================== */
+var JARVIS=[
+ {id:'day',n:'Whole day',q:'Brief me on today across all seven compartments. Lead with the one thing that matters most, then anything slipping. If my forecast is not set, propose one from my recent days and say why; I set it.'},
+ {id:'din',n:'Dīn',q:'Brief me on Dīn: ṣalāh and dhikr today and the last two weeks. What is the next prayer and what is holding or slipping?'},
+ {id:'badan',n:'Badan',q:'Brief me on Badan: today’s training, sleep and movement. Is the session on, and what would make it happen?'},
+ {id:'amal',n:'ʿAmal',q:'Brief me on ʿAmal: focused blocks and the One Thing. Check my calendar for open work time today and my Notion job pipeline.'},
+ {id:'ilm',n:'ʿIlm',q:'Brief me on ʿIlm: what is due this week in my DBA and courses? Check my calendar and Drive. Then read my Amānah numbers: am I keeping my own judgment in the work I hand to AI?'},
+ {id:'mal',n:'Māl',q:'Brief me on Māl: cash flow, recurring bills and anything due. Facts only, no financial advice.'},
+ {id:'ahl',n:'Ahl · Iḥsān',q:'Brief me on Ahl · Iḥsān: the named acts toward people this fortnight. Who have I not reached in a while? Suggest one act for today; I decide.'},
+ {id:'shuun',n:'Shuʾūn',q:'Brief me on Shuʾūn: open items in my Notion control center and unread mail that needs me. Draft replies; never send.'}
+];
+var JARVIS_RULES='Rules: read-only. Draft, never send. Never invent my numbers; if a fact is missing, say so. No legal, medical, tax or religious rulings.';
+function jTouched(d){ if(!d||d.synthetic) return false;
+  return !!(d.closed||PRAYERS.some(function(p){return d.prayers[p.id]})||+d.sprints>0||d.oneThing||
+    Object.keys(d.scores||{}).some(function(k){return d.scores[k]!=null})||d.sleepHrs||d.steps||d.moved||(d.gym&&d.gym.status)||
+    Object.keys(d.food||{}).some(function(k){return d.food[k]})) }
+function jSc(d,id){ var v=d?scoreOf(d,id):null; return v==null?'not scored':v+'/3' }
+function jMean(id,n){ var v=recentKeys(n||14).map(function(k){var d=S.days[k];return jTouched(d)?scoreOf(d,id):null})
+  .filter(function(x){return x!=null}); return v.length?mean(v).toFixed(1)+'/3 over '+v.length+' days':'no scored days' }
+function jMoney(){
+  var M=null; try{ M=JSON.parse(localStorage.getItem('mizan.money.v1')||'null') }catch(e){}
+  if(!M||!M.txns||!M.txns.length) return ['no statements imported on this device yet'];
+  var since=addDays(todayK(),-30),inn=0,out=0;
+  M.txns.forEach(function(t){ if(t.date<since||t.cat==='transfer') return; if(t.amt>0) inn+=t.amt; else out+=-t.amt });
+  var last=M.txns.reduce(function(a,t){return t.date>a?t.date:a},'');
+  return [Object.keys(M.accounts||{}).length+' accounts, '+M.txns.length+' transactions, latest '+last,
+          'last 30 days: in $'+Math.round(inn)+' · out $'+Math.round(out),
+          Object.keys(M.loans||{}).length+' loans on file'];
+}
+function jarvisFacts(id){
+  var k=todayK(),d=S.days[k],real=jTouched(d)?d:null,f=[];
+  if(!real&&id!=='mal'&&id!=='ilm'&&id!=='shuun') f.push('Nothing logged in Mīzān yet today');
+  var din=function(){ var pr=real?PRAYERS.filter(function(p){return real.prayers[p.id]==='in'}).length:0;
+    f.push('Ṣalāh today: '+jSc(real,'salah')+' ('+pr+' of 5 in window) · 14-day '+jMean('salah'));
+    f.push('Dhikr today: '+jSc(real,'dhikr')+' · 14-day '+jMean('dhikr')) };
+  var badan=function(){ var rot=gymRotFor(k),g=(real&&real.gym)||{};
+    f.push('Training: '+(isGymDay(k)?rot.n+' today':'not a training day')+(g.status?' · status '+g.status:'')+(g.sessionMin?' · '+g.sessionMin+' min logged':''));
+    f.push('Badan score today: '+jSc(real,'body')+(real&&real.sleepHrs?' · slept '+real.sleepHrs+' h':'')+(real&&real.steps?' · '+real.steps+' steps':'')) };
+  var amal=function(){ f.push('ʿAmal today: '+jSc(real,'amal')+(real?' · '+(+real.sprints||0)+' sprints'+(real.oneThing?' · One Thing '+(real.oneThingDone?'moved':'not yet moved'):' · no One Thing set'):''));
+    f.push('Attention today: '+jSc(real,'attn')+' · 14-day '+jMean('attn')) };
+  var ahl=function(){ f.push('Iḥsān today: '+jSc(real,'ihsan')+' · 14-day '+jMean('ihsan')) };
+  if(id==='day'||id==='din') din();
+  if(id==='day'||id==='badan') badan();
+  if(id==='day'||id==='amal') amal();
+  if(id==='day'||id==='ahl') ahl();
+  if(id==='mal') f=f.concat(jMoney());
+  if(id==='day'||id==='ilm'){ var w=amanahStats(recentKeys(7)); f.push('Amānah, last 7 days: '+(w.n? w.n+' tasks handed to AI · '+w.first+' with my own answer first · '+w.chk+' checked':'nothing logged')) }
+  if(id==='ilm'||id==='shuun') f.push('Mīzān does not hold the rest of this compartment; read my calendar, Notion and mail');
+  if(id==='day'){ var pairs=recentKeys(14).filter(function(x){var y=S.days[x];return jTouched(y)&&y.forecast!=null&&indexOf(x)!=null})
+      .map(function(x){return indexOf(x)-S.days[x].forecast});
+    f.push('Forecast today: '+(d&&d.forecast!=null?d.forecast:'not set')+' · calibration '+(pairs.length>=3?(mean(pairs)>0?'+':'')+mean(pairs).toFixed(1)+' points over '+pairs.length+' days (actual minus forecast)':'needs 3+ forecast days'));
+    var idx=indexOf(k),L=ladderEval(); f.unshift('Khudī index today: '+(idx==null||!real?'nothing scored yet':idx)+' · stage '+L.stage+' ('+STAGES[L.stage].t+') · '+(real&&real.closed?'day closed':'day still open')) }
+  return f;
+}
+function jarvisPrompt(id){
+  var c=JARVIS.filter(function(x){return x.id===id})[0]||JARVIS[0];
+  return 'Jarvis — '+c.q+'\n\nFrom my Mīzān on this device, '+todayK()+':\n- '+jarvisFacts(c.id).join('\n- ')+'\n\n'+JARVIS_RULES;
+}
+function jarvisURL(id){ return 'https://claude.ai/new?q='+encodeURIComponent(jarvisPrompt(id)) }
+function jarvisCopy(id,btn){
+  var t=jarvisPrompt(id),done=function(){ if(btn){var o=btn.textContent; btn.textContent='Copied'; setTimeout(function(){btn.textContent=o},1500)} };
+  try{ navigator.clipboard.writeText(t).then(done,function(){ window.prompt('Copy this brief',t) }) }catch(e){ window.prompt('Copy this brief',t) }
+}
+function renderJarvis(){
+  var el=$('#jarvisDoor');
+  if(el) el.innerHTML='<div class="card"><div class="spread" style="flex-wrap:wrap;gap:10px"><div>'+
+    '<p class="eyebrow" style="margin-bottom:4px">Ask Jarvis</p>'+
+    '<div class="small">One tap opens Claude with the question asked and today’s numbers from this device attached. Nothing leaves until you tap.</div></div>'+
+    '<button class="btn" type="button" data-jcopy="day">Copy today’s brief</button></div>'+
+    '<div class="btn-row" style="margin-top:12px">'+JARVIS.map(function(c){
+      return '<a class="btn'+(c.id==='day'?' primary':'')+'" target="_blank" rel="noopener" data-j="'+c.id+'" href="'+esc(jarvisURL(c.id))+'">'+esc(c.n)+'</a>'}).join('')+
+    '</div></div>';
+  [].forEach.call(document.querySelectorAll('[data-jarvis]'),function(x){
+    var id=x.getAttribute('data-jarvis'),c=JARVIS.filter(function(j){return j.id===id})[0]; if(!c) return;
+    x.innerHTML='<div class="btn-row"><a class="btn" target="_blank" rel="noopener" data-j="'+c.id+'" href="'+esc(jarvisURL(c.id))+'">Ask Jarvis about '+esc(c.n)+' ↗</a>'+
+      '<button class="btn" type="button" data-jcopy="'+c.id+'">Copy brief</button></div>';
+  });
+  [].forEach.call(document.querySelectorAll('[data-jcopy]'),function(b){ b.onclick=function(){ jarvisCopy(b.getAttribute('data-jcopy'),b) } });
+  if(!renderJarvis.bound){ renderJarvis.bound=true;
+    /* rebuild the link at tap time: other engines on the page (money.js)
+       change local data without calling renderAll(), so a link built at
+       render time can go stale. */
+    document.addEventListener('click',function(e){ var a=e.target.closest&&e.target.closest('a[data-j]');
+      if(a) a.href=jarvisURL(a.getAttribute('data-j')) },true); }
+}
 /* ---- sample data (clearly synthetic) ---- */
 function makeSample(){
   var seed=7; function rnd(){seed=(seed*1103515245+12345)%2147483648; return seed/2147483648}
@@ -1162,6 +1657,8 @@ function makeSample(){
     ['dhikr','zabt','attn','ihsan'].forEach(function(id){
       d.scores[id]=clamp(Math.round(rnd()*2+arc*1.4),0,3)});
     d.sleepHrs=+(5.8+rnd()*2.4).toFixed(2);
+    d.steps=Math.round(3500+rnd()*7000+arc*1500); d.rhr=Math.round(66-arc*4+rnd()*4);
+    d.weight=+(182-arc*2+rnd()*1.2).toFixed(1);
     d.moved=rnd()<0.4;
     if(isGymDay(k)) d.gym={status: rnd()<0.35+arc*0.4?'done':(rnd()<0.6?'missed-me':'missed-partner'),rpe:Math.round(5+rnd()*4)};
     d.food={protein:rnd()<0.4+arc*0.4,window:rnd()<0.5+arc*0.3,thirds:rnd()<0.45+arc*0.3,late:rnd()<0.5+arc*0.3};
@@ -1209,10 +1706,19 @@ var B50=[
  {id:'pistol',n:'Pistol squat',lv:['not started','box pistol to a high box','to a low box','assisted full — band or TRX','one clean rep each leg','three clean reps each leg'],
   drill:['Ankle range first — knee-to-wall test. Then heel-elevated split squats.','Box pistols, 3×5 a side, controlled descent.','Lower the box an inch a week. Counterweight a plate at the chest.','TRX-assisted full range; take the hands off progressively.','One rep, then stand up straight before celebrating.','Three, clean, no hand touch, both sides.']},
  {id:'burpees',n:'50 burpees in 2:00',lv:['under 20 in 2:00','20–29','30–37','38–44','45–49','50 or more'],
-  drill:['Build the engine: 8×20s hard / 40s easy, twice a week.','Practise the step-back version to save the shoulders. Cadence over speed.','Intervals at target pace: 5×20 burpees, 60s rest.','Two sets of 25 with 45s rest. Close the gap.','One set of 40 at pace, then finish.','Test it, then keep it — this one decays fastest.']}
+  drill:['Build the engine: 8×20s hard / 40s easy, twice a week.','Practise the step-back version to save the shoulders. Cadence over speed.','Intervals at target pace: 5×20 burpees, 60s rest.','Two sets of 25 with 45s rest. Close the gap.','One set of 40 at pace, then finish.','Test it, then keep it — this one decays fastest.']},
+ {id:'pullup',n:'Strict pull-up',lv:['not started','dead hang, 20s','1–2 strict reps','5 strict reps','10 strict reps','15 strict reps, dead hang to chin'],
+  drill:['Dead hangs, 3×max, plus scapular pulls — build the hang before the pull.','Negatives, 5×5s descent, then band-assisted reps.','Reduce the band each week; grease the groove with 3 singles across the day.','5×5 at a moderate band, cluster sets, 90s rest.','Weighted holds at the top; add a rep every two weeks.','Add load. This is the one where progress means the next 5lb, not the next rep.']}
 ];
 
-function gymRotFor(k){ return ROT[parseISO(k).getDay()]||null }
+/* A training day with no rotation entry (Monday by default, or any day the
+   owner toggles on) gets a declared placeholder rather than null — null made
+   renderBadan throw on rot.n and blanked every renderer after it. No split is
+   invented for the day; the card says it is unset. */
+function gymRotFor(k){ var dow=parseISO(k).getDay();
+  return ROT[dow]||{n:'Session — no rotation set for '+DOW[dow],
+    work:'This day is on the schedule but has no programmed split yet. Log what you did; set the split when it is decided.',
+    skill:'—'} }
 function isGymDay(k){ return S.settings.gymDays.indexOf(parseISO(k).getDay())>=0 }
 function nextGymDay(){ var k=todayK();
   for(var i=0;i<8;i++){ var kk=addDays(k,i); if(isGymDay(kk)) return kk } return null }
@@ -1225,7 +1731,7 @@ function badanScore(d){
   return n>=3?3:n;
 }
 function gymPrayerRule(k){
-  var pt=prayerTimes(parseISO(k)),a=+S.settings.gymHour,b=a+1.5,W=windows(pt),out=[];
+  var pt=prayerTimes(parseISO(k)),a=gymHourFor(parseISO(k).getDay()),b=a+1.5,W=windows(pt),out=[];
   PRAYERS.forEach(function(p){
     var t=pt[p.id],w=W[p.id];
     if(isNaN(t)) return;
@@ -1240,11 +1746,15 @@ function renderBadan(){
   if(!$('#gymSched')) return;
   var d=day(CUR),st=S.settings;
   $('#partnerName').textContent=st.partner;
-  $('#gymSched').textContent=st.gymDays.slice().sort().map(function(i){return DOW[i]}).join(' · ')+
-    ' at '+hm(st.gymHour)+' · 90 min';
+  /* Per-day times, not one blanket hour — Sat/Sun and Mon genuinely differ,
+     and showing a single averaged-looking time here is how the mismatch with
+     the calendar went unnoticed for as long as it did. */
+  $('#gymSched').textContent=st.gymDays.slice().sort(function(a,b){
+      return (a===6?-1:b===6?1:a-b)}).map(function(i){
+    return DOW[i]+' '+hm(gymHourFor(i))}).join(' · ')+' · 90 min';
   var ng=nextGymDay();
-  $('#nextGym').textContent= ng? (ng===todayK()?'today':DOW[parseISO(ng).getDay()])+' '+hm(st.gymHour)+
-    ' — '+(ROT[parseISO(ng).getDay()]||{}).n : '—';
+  $('#nextGym').textContent= ng? (ng===todayK()?'today':DOW[parseISO(ng).getDay()])+' '+
+    hm(gymHourFor(parseISO(ng).getDay()))+' — '+gymRotFor(ng).n : '—';
 
   // today's session
   var rot=gymRotFor(CUR),g=d.gym||{};
@@ -1344,6 +1854,93 @@ function renderBadan(){
   $('#setProtein').value=st.proteinTarget; $('#setSleep').value=st.sleepTarget;
   $('#gymDayPick').innerHTML=DOW.map(function(n,i){
     return '<button data-gd="'+i+'" class="'+(st.gymDays.indexOf(i)>=0?'on':'')+'">'+n+'</button>'}).join('');
+  /* One start-time field per selected day, not one field for all of them —
+     the whole point of gymHourByDay is that Sat/Sun and Mon are not the same
+     time, and a single shared input would silently paper back over that. */
+  if($('#gymHourPick')) $('#gymHourPick').innerHTML=st.gymDays.slice().sort(function(a,b){
+      return (a===6?-1:b===6?1:a-b)}).map(function(i){
+    return '<div class="field" style="margin:0"><label class="fl">'+DOW[i]+' start (24h)</label>'+
+      '<input type="number" data-gh="'+i+'" min="4" max="23" step="0.25" value="'+gymHourFor(i)+'" /></div>'}).join('');
+}
+
+/* ---- health charts: four small multiples over the last 30 days. Every
+   value is a device reading or the owner's own entry — nothing here is
+   interpolated. A missing day is drawn as missing. ---- */
+var HEALTH_DAYS=30;
+function healthSeries(key){
+  return recentKeys(HEALTH_DAYS).map(function(k){
+    var d=has(k)?S.days[k]:null, v=d&&d[key]!=null&&d[key]!==''?+d[key]:null;
+    return {k:k,v:isFinite(v)?v:null,gym:!!(d&&d.gym&&d.gym.status==='done'),syn:!!(d&&d.synthetic)};
+  });
+}
+function hChart(sel,pts,o){
+  /* type is sized for a 390px phone, where this 640 viewBox renders ~290px wide */
+  var W=640,H=200,PL=58,PR=14,PT=22,PB=38,n=pts.length,bw=(W-PL-PR)/n,FS=17;
+  var vals=pts.filter(function(p){return p.v!=null}).map(function(p){return p.v});
+  var mono='font-family="ui-monospace,monospace"';
+  if(!vals.length){
+    $(sel).innerHTML='<text x="20" y="100" fill="var(--faint)" font-size="'+FS+'" '+mono+'>'+o.empty+'</text>';
+    return null;
+  }
+  var lo=o.zero?0:Math.min.apply(null,vals),hi=Math.max.apply(null,vals.concat(o.ref!=null?[o.ref]:[]));
+  if(!o.zero){ var pad=Math.max(1,(hi-lo)*0.2); lo-=pad; hi+=pad } else hi*=1.12;
+  if(hi-lo<1e-9) hi=lo+1;
+  var Y=function(v){return PT+(1-(v-lo)/(hi-lo))*(H-PT-PB)};
+  var X=function(i){return PL+i*bw+bw/2};
+  var g='<line x1="'+PL+'" y1="'+(H-PB)+'" x2="'+(W-PR)+'" y2="'+(H-PB)+'" stroke="var(--line)"/>';
+  var vmin=Math.min.apply(null,vals),vmax=Math.max.apply(null,vals);
+  (o.zero?[0,vmax]:[vmin,vmax]).forEach(function(t){
+    g+='<text x="'+(PL-8)+'" y="'+(Y(t)+6)+'" text-anchor="end" fill="var(--faint)" font-size="'+FS+'" '+mono+'>'+o.fmt(t)+'</text>'});
+  if(o.ref!=null){
+    g+='<line x1="'+PL+'" x2="'+(W-PR)+'" y1="'+Y(o.ref).toFixed(1)+'" y2="'+Y(o.ref).toFixed(1)+'" stroke="var(--gold)" stroke-dasharray="4 4"/>'+
+       '<text x="'+(W-PR)+'" y="'+(Y(o.ref)-6).toFixed(1)+'" text-anchor="end" fill="var(--gold)" font-size="'+FS+'" '+mono+'>'+o.refLabel+'</text>';
+  }
+  if(o.kind==='bar'){
+    pts.forEach(function(p,i){
+      var x=(PL+i*bw+1.5).toFixed(1),w=Math.max(1,bw-3).toFixed(1);
+      if(p.v==null){ g+='<rect x="'+x+'" y="'+(H-PB-3)+'" width="'+w+'" height="3" fill="none" stroke="var(--line)"/>'; return }
+      var col=o.ref!=null&&p.v<o.ref?'var(--signal)':'var(--accent)';
+      g+='<rect x="'+x+'" y="'+Y(p.v).toFixed(1)+'" width="'+w+'" height="'+(H-PB-Y(p.v)).toFixed(1)+'" fill="'+col+'"'+(p.syn?' opacity=".55"':'')+'><title>'+p.k+' · '+o.fmt(p.v)+'</title></rect>';
+    });
+  } else {
+    var seg=[],segs=[];
+    pts.forEach(function(p,i){ if(p.v==null){ if(seg.length) segs.push(seg); seg=[] } else seg.push(X(i).toFixed(1)+','+Y(p.v).toFixed(1)) });
+    if(seg.length) segs.push(seg);
+    segs.forEach(function(s){ if(s.length>1) g+='<polyline points="'+s.join(' ')+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>' });
+    pts.forEach(function(p,i){ if(p.v!=null) g+='<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(p.v).toFixed(1)+'" r="2.8" fill="var(--accent)"><title>'+p.k+' · '+o.fmt(p.v)+'</title></circle>' });
+  }
+  pts.forEach(function(p,i){ if(p.gym) g+='<rect x="'+(X(i)-3).toFixed(1)+'" y="'+(H-PB+5)+'" width="6" height="6" fill="var(--gold)"/>' });
+  g+='<text x="'+PL+'" y="'+(H-4)+'" fill="var(--faint)" font-size="'+FS+'" '+mono+'>'+pts[0].k.slice(5)+'</text>'+
+     '<text x="'+(W-PR)+'" y="'+(H-4)+'" text-anchor="end" fill="var(--faint)" font-size="'+FS+'" '+mono+'>'+pts[n-1].k.slice(5)+'</text>';
+  $(sel).innerHTML=g;
+  return {n:vals.length,mean:mean(vals)};
+}
+function renderHealth(){
+  if(!$('#hSleep')) return;
+  var st=S.settings, cov=function(r){return r.n+' of '+HEALTH_DAYS+' days have a reading'};
+  var sl=healthSeries('sleepHrs');
+  var r1=hChart('#hSleep',sl,{kind:'bar',zero:true,ref:+st.sleepTarget,refLabel:'target '+st.sleepTarget+'h',
+    fmt:function(v){return v.toFixed(1)},empty:'No sleep readings yet — import from Record.'});
+  if(r1){
+    var under=sl.filter(function(p){return p.v!=null&&p.v<+st.sleepTarget}).length;
+    $('#hSleepNote').innerHTML='Mean <b>'+r1.mean.toFixed(1)+' h</b> · <b>'+under+'</b> night'+(under===1?'':'s')+' under target · '+cov(r1)+'.';
+  } else $('#hSleepNote').textContent='—';
+  var r2=hChart('#hSteps',healthSeries('steps'),{kind:'bar',zero:true,ref:STEP_MOVED,refLabel:'moved '+STEP_MOVED,
+    fmt:function(v){return v>=1000?(v/1000).toFixed(1)+'k':Math.round(v)+''},empty:'No step readings yet — import from Record.'});
+  $('#hStepsNote').innerHTML=r2?'Mean <b>'+Math.round(r2.mean).toLocaleString()+'</b> steps · '+cov(r2)+'.':'—';
+  var r3=hChart('#hRhr',healthSeries('rhr'),{kind:'line',fmt:function(v){return Math.round(v)+''},
+    empty:'No resting heart rate yet.'});
+  if(r3){
+    var rh=healthSeries('rhr').filter(function(p){return p.v!=null}),half=Math.floor(rh.length/2);
+    var drift=rh.length>=6?mean(rh.slice(half).map(function(p){return p.v}))-mean(rh.slice(0,half).map(function(p){return p.v})):null;
+    $('#hRhrNote').innerHTML='Mean <b>'+Math.round(r3.mean)+' bpm</b>'+(drift!=null?' · second half of the window is <b>'+(drift>0?'+':'')+drift.toFixed(1)+' bpm</b> against the first':'')+' · '+cov(r3)+'.';
+  } else $('#hRhrNote').textContent='—';
+  var r4=hChart('#hWt',healthSeries('weight'),{kind:'line',fmt:function(v){return v.toFixed(0)},
+    empty:'No daily weight yet.'});
+  if(r4){
+    var wv=healthSeries('weight').filter(function(p){return p.v!=null});
+    $('#hWtNote').innerHTML=wv.length>=2?'<b>'+wv[0].v+' → '+wv[wv.length-1].v+' lb</b> ('+wv[0].k.slice(5)+' → '+wv[wv.length-1].k.slice(5)+') · '+cov(r4)+'.':'One reading: <b>'+wv[0].v+' lb</b>.';
+  } else $('#hWtNote').textContent='—';
 }
 
 function renderMeasurements(){
@@ -1431,7 +2028,7 @@ function renderB50(){
       '</div><div class="seg" data-b50="'+s.id+'">'+[0,1,2,3,4,5].map(function(v){
         return '<button data-v="'+v+'" class="'+(lv===v?('on '+(v===0?'s0':v<=1?'s1':'')):'')+'">'+v+'</button>'}).join('')+
       '</div></div>'}).join('');
-  $('#b50Score').textContent=Math.round(tot/25*100)+'%';
+  $('#b50Score').textContent=Math.round(tot/(B50.length*5)*100)+'%';
 }
 
 function renderCoach(){
@@ -1514,6 +2111,12 @@ on('#wtToday','change',function(e){var v=e.target.value; day(CUR).weight= v===''
 on('#sleepHrs','change',function(e){var v=e.target.value; day(CUR).sleepHrs= v===''?null:+v; touch()});
 on('#setPartner','change',function(e){S.settings.partner=e.target.value||'partner'; touch()});
 on('#setGymHour','change',function(e){S.settings.gymHour=clamp(+e.target.value||17,4,23); touch()});
+document.addEventListener('change',function(e){
+  var i=e.target.getAttribute&&e.target.getAttribute('data-gh');
+  if(i==null) return;
+  S.settings.gymHourByDay=S.settings.gymHourByDay||{};
+  S.settings.gymHourByDay[i]=clamp(+e.target.value||17,4,23); touch();
+});
 on('#setProtein','change',function(e){S.settings.proteinTarget=clamp(+e.target.value||150,60,300); touch()});
 on('#setSleep','change',function(e){S.settings.sleepTarget=clamp(+e.target.value||7,4,10); touch()});
 on('#addMeas','click',function(){
@@ -1539,6 +2142,394 @@ on('#addMeas','click',function(){
 /* The single-page scroll-spy that used to live here is gone: nav links are now
    page URLs, not in-page anchors, and toggling .on by href match stripped the
    current-page marker off every link. renderNav() owns that class. */
+
+/* ==================================================================
+   HEALTH IMPORT — Apple Health export.xml / Google Fit CSV / Fitbit JSON
+   ------------------------------------------------------------------
+   Read entirely in this tab. There is no server in this project and
+   this function adds none: the File is sliced, scanned and discarded.
+
+   Two constraints shape the whole design.
+
+   1. Apple's export.xml is routinely 100-500MB. Reading it into one
+      string crashes mobile Safari, and DOMParser on it is worse. So it
+      is streamed in slices and scanned with regexes, never parsed into
+      a tree. `tail` carries the trailing partial record across the
+      slice boundary so a record split down the middle is not lost.
+      (Slicing at byte offsets can split a multi-byte UTF-8 character;
+      every field read below is ASCII, so a mangled byte lands only in
+      free-text a human never sees.)
+
+   2. Import fills gaps and NEVER overwrites a human entry. gym.status
+      in particular is a judgment — "missed-partner" is a different
+      fact from "missed-me" and the watch cannot tell them apart. A
+      staged preview is built first; nothing touches state until the
+      owner presses Apply.
+
+   3. Two phones and a watch record the SAME walk and the SAME night.
+      Apple's export keeps every device's samples side by side (iPhone
+      and Watch both count your steps), and two phones' exports overlap
+      again. Summing them double-counts. So steps and sleep are totalled
+      per source per day, and the day takes the LARGEST single source —
+      never the sum. The cost is honest and small: if you carried one
+      phone in the morning and the other in the evening, that day
+      under-reads. Over-reading is the worse error on an audit page.
+   ================================================================== */
+
+/* Apple workout types -> what this instrument calls them. Anything not
+   listed still counts as movement, just not as a training session. */
+var HK_STRENGTH=/TraditionalStrengthTraining|FunctionalStrengthTraining|CoreTraining|HighIntensityIntervalTraining|Cooldown/;
+var HK_MOBILITY=/Flexibility|Yoga|Pilates|PreparationAndRecovery|MindAndBody/;
+var STEP_MOVED=6000;      /* steps that count as having moved on a non-gym day */
+var SLEEP_MAX_BLOCK=16;   /* a single "asleep" stretch longer than this is a broken record */
+var SLEEP_MAX_DAY=18;     /* and no day's total can exceed this, however many stretches */
+
+function hkDate(s){ return s ? s.slice(0,10) : null }   /* "2026-08-21 14:03:00 -0400" */
+
+function blankHarvest(){ return {weights:[],sleep:{},work:{},steps:{},rhr:{},
+  bySrc:{steps:{},sleep:{}},sources:{},
+  seen:{rec:0,wo:0,dup:0},bad:{sleep:0},unit:null,fitbitWeightUnit:null} }
+/* accumulate one source's contribution; finalizeHarvest() picks the max */
+/* uid identifies one source sample. Two phones' exports both carry the
+   Watch's synced records, and the same Fitbit file can be picked twice; the
+   per-day max across sources cannot catch that, because both copies land in
+   the SAME source bucket. Count each sample once. */
+function addSrc(H,kind,k,src,v,uid){
+  if(uid){ H.uids=H.uids||{}; if(H.uids[uid]){ H.seen.dup=(H.seen.dup||0)+1; return } H.uids[uid]=1 }
+  var day=H.bySrc[kind][k]=H.bySrc[kind][k]||{};
+  day[src]=(day[src]||0)+v; H.sources[src]=1;
+}
+function finalizeHarvest(H){
+  ['steps','sleep'].forEach(function(kind){
+    Object.keys(H.bySrc[kind]).forEach(function(k){
+      var per=H.bySrc[kind][k],best=0;
+      Object.keys(per).forEach(function(s){ if(per[s]>best) best=per[s] });
+      H[kind][k]= kind==='sleep' ? Math.min(SLEEP_MAX_DAY,best) : best;
+    });
+  });
+  return H;
+}
+
+/* --- scan one chunk of Apple Health XML --------------------------- */
+function hkScanChunk(t,H){
+  var re=/<Record\s+type="HK([A-Za-z]+TypeIdentifier[A-Za-z]+)"([^>]*?)\/?>/g, m;
+  while((m=re.exec(t))){
+    H.seen.rec++;
+    var type=m[1], at=m[2];
+    var val=(at.match(/\svalue="([^"]*)"/)||[])[1];
+    var unit=(at.match(/\sunit="([^"]*)"/)||[])[1];
+    var sd=(at.match(/\sstartDate="([^"]*)"/)||[])[1];
+    var ed=(at.match(/\sendDate="([^"]*)"/)||[])[1];
+    var src=(at.match(/\ssourceName="([^"]*)"/)||[])[1]||'Apple Health';
+    if(type==='QuantityTypeIdentifierBodyMass'&&val&&sd){
+      var lb=parseFloat(val); if(!isFinite(lb)) continue;
+      if(unit&&/kg/i.test(unit)){ lb=lb*2.20462; H.unit='kg'; } else H.unit=H.unit||'lb';
+      H.weights.push({d:hkDate(sd),w:Math.round(lb*10)/10});
+    }
+    else if(type==='QuantityTypeIdentifierRestingHeartRate'&&val&&sd){
+      var k=hkDate(sd); (H.rhr[k]=H.rhr[k]||[]).push(parseFloat(val));
+    }
+    else if(type==='QuantityTypeIdentifierStepCount'&&val&&sd){
+      addSrc(H,'steps',hkDate(sd),src,parseFloat(val)||0,'s|'+src+'|'+sd+'|'+ed+'|'+val);
+    }
+    else if(type==='CategoryTypeIdentifierSleepAnalysis'&&sd&&ed){
+      /* only actually-asleep intervals; "InBed" overstates it badly */
+      if(!/Asleep/i.test(at)) continue;
+      var t0=Date.parse(sd.replace(' ','T').replace(/ ([+-]\d{2})(\d{2})$/,'$1:$2'));
+      var t1=Date.parse(ed.replace(' ','T').replace(/ ([+-]\d{2})(\d{2})$/,'$1:$2'));
+      if(!isFinite(t0)||!isFinite(t1)||t1<=t0) continue;
+      var hrs=(t1-t0)/36e5;
+      /* Real exports contain impossible intervals: a watch that lost power
+         mid-night, a manual entry with the wrong date, a DST or timezone
+         change. One of those silently became a 176-hour "night" in testing.
+         A single sleep stretch longer than SLEEP_MAX_BLOCK is not sleep, it
+         is a broken record, and averaging it in would poison the trend. */
+      if(hrs>SLEEP_MAX_BLOCK){ H.bad.sleep++; continue }
+      /* attribute the night to the day you WAKE into — that is the day
+         whose readiness it explains, and the day the sheet asks about */
+      addSrc(H,'sleep',hkDate(ed),src,hrs,'z|'+src+'|'+sd+'|'+ed);
+    }
+  }
+  var rw=/<Workout\s+workoutActivityType="HKWorkoutActivityType([A-Za-z]+)"([^>]*?)>/g, w;
+  while((w=rw.exec(t))){
+    H.seen.wo++;
+    var kind=w[1], wat=w[2];
+    var wsd=(wat.match(/\sstartDate="([^"]*)"/)||[])[1];
+    var dur=parseFloat((wat.match(/\sduration="([^"]*)"/)||[])[1]||'0');
+    var du=(wat.match(/\sdurationUnit="([^"]*)"/)||[])[1]||'min';
+    if(/sec/i.test(du)) dur=dur/60;
+    var kd=hkDate(wsd); if(!kd) continue;
+    var cls=HK_STRENGTH.test(kind)?'strength':HK_MOBILITY.test(kind)?'mobility':'other';
+    var cur=H.work[kd];
+    /* one day, one headline session: strength outranks mobility outranks other */
+    var rank={strength:3,mobility:2,other:1};
+    if(!cur||rank[cls]>rank[cur.cls]||(cls===cur.cls&&dur>cur.min))
+      H.work[kd]={cls:cls,kind:kind,min:Math.round(dur)};
+  }
+}
+
+/* --- Google Fit daily-activity CSV -------------------------------- */
+function fitScanCsv(text,H){
+  var lines=text.split(/\r?\n/); if(lines.length<2) return;
+  var head=lines[0].split(',').map(function(x){return x.trim().toLowerCase()});
+  var iDate=head.indexOf('date');
+  var iStep=head.findIndex(function(x){return /step count/.test(x)});
+  var iMove=head.findIndex(function(x){return /move minutes/.test(x)});
+  var iWt  =head.findIndex(function(x){return /average weight|weight \(kg\)/.test(x)});
+  if(iDate<0) return;
+  for(var i=1;i<lines.length;i++){
+    var c=lines[i].split(','); if(c.length<2) continue;
+    var k=(c[iDate]||'').trim().slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    H.seen.rec++;
+    if(iStep>=0&&c[iStep]) addSrc(H,'steps',k,'Google Fit',parseFloat(c[iStep])||0,'gs|'+k);
+    if(iWt>=0&&c[iWt]){ var kg=parseFloat(c[iWt]);
+      if(isFinite(kg)&&kg>0){ H.unit='kg'; H.weights.push({d:k,w:Math.round(kg*2.20462*10)/10}) } }
+    if(iMove>=0&&c[iMove]&&parseFloat(c[iMove])>=30&&!H.work[k])
+      H.work[k]={cls:'other',kind:'MoveMinutes',min:Math.round(parseFloat(c[iMove]))};
+  }
+}
+
+/* --- Fitbit "Global Export Data" JSON ------------------------------
+   From Fitbit's account data export (or Google Takeout → Fitbit). One
+   file per metric per month: steps-YYYY-MM-DD.json, sleep-…, weight-…,
+   resting_heart_rate-…, exercise-N.json. Dates are "MM/DD/YY hh:mm:ss"
+   and are read as local time. Written against the documented export
+   shape; if Fitbit changes it, nothing is recognised and the preview
+   says so rather than guessing. */
+function fbDate(s){
+  var m=/^(\d{2})\/(\d{2})\/(\d{2})/.exec(s||''); return m?('20'+m[3]+'-'+m[1]+'-'+m[2]):null }
+function fitbitScanJson(name,text,H){
+  var a; try{ a=JSON.parse(text) }catch(e){ return }
+  if(!Array.isArray(a)) return;
+  var n=name.toLowerCase();
+  a.forEach(function(r){
+    if(!r||typeof r!=='object') return;
+    if(/^steps-/.test(n)){ var k=fbDate(r.dateTime); var v=parseFloat(r.value);
+      if(k&&isFinite(v)){ H.seen.rec++; addSrc(H,'steps',k,'Fitbit',v,'fs|'+r.dateTime) } }
+    else if(/^sleep-/.test(n)){ var ks=r.dateOfSleep; var mins=parseFloat(r.minutesAsleep);
+      if(/^\d{4}-\d{2}-\d{2}$/.test(ks||'')&&isFinite(mins)&&mins>0){
+        H.seen.rec++; if(mins/60>SLEEP_MAX_BLOCK){ H.bad.sleep++; return }
+        addSrc(H,'sleep',ks,'Fitbit',mins/60,'fz|'+ks+'|'+(r.logId||r.startTime||mins)) } }
+    else if(/^resting_heart_rate-/.test(n)){ var kr=fbDate(r.dateTime);
+      var hr=r.value&&parseFloat(r.value.value);
+      if(kr&&isFinite(hr)&&hr>20){ H.seen.rec++; (H.rhr[kr]=H.rhr[kr]||[]).push(hr) } }
+    else if(/^weight-/.test(n)){ var kw=fbDate(r.date); var w=parseFloat(r.weight);
+      if(kw&&isFinite(w)&&w>0){ H.seen.rec++;
+        /* the export does not state its unit; it follows the account setting.
+           Below 90 can only plausibly be kg for an adult. Stated in the preview. */
+        var kg=w<90; H.fitbitWeightUnit=kg?'kg':'lb';
+        H.weights.push({d:kw,w:Math.round((kg?w*2.20462:w)*10)/10}) } }
+    else if(/^exercise-/.test(n)){ var ke=fbDate(r.startTime); if(!ke) return;
+      H.seen.wo++;
+      var nm=String(r.activityName||''), min=Math.round((parseFloat(r.activeDuration||r.duration)||0)/60000);
+      var cls=/weight|strength|workout|hiit|circuit|crossfit|bootcamp/i.test(nm)?'strength':
+              /yoga|pilates|stretch/i.test(nm)?'mobility':'other';
+      var cur=H.work[ke],rank={strength:3,mobility:2,other:1};
+      if(!cur||rank[cls]>rank[cur.cls]||(cls===cur.cls&&min>cur.min)) H.work[ke]={cls:cls,kind:nm.replace(/\s+/g,''),min:min} }
+  });
+  if(/^(steps|sleep|resting_heart_rate|weight|exercise)-/.test(n)) H.sources.Fitbit=1;
+}
+
+/* --- stream the file past the scanner ----------------------------- */
+function scanHealthFile(file,H,onProgress){
+  if(/\.json$/i.test(file.name))
+    return file.text().then(function(t){ fitbitScanJson(file.name,t,H); onProgress(1,H); return H });
+  var CH=4*1024*1024, off=0, tail='';
+  var csv=/\.csv$/i.test(file.name);
+  return (function step(){
+    if(off>=file.size){ if(tail&&!csv) hkScanChunk(tail,H); return Promise.resolve(H) }
+    return file.slice(off,off+CH).text().then(function(buf){
+      if(csv){ fitScanCsv(tail+buf,H); tail=''; }
+      else{
+        var s=tail+buf;
+        /* never cut a record in half: hold back from the last '<' */
+        var cut=s.lastIndexOf('<');
+        if(cut>0){ hkScanChunk(s.slice(0,cut),H); tail=s.slice(cut) }
+        else { hkScanChunk(s,H); tail='' }
+      }
+      off+=CH;
+      onProgress(Math.min(1,off/file.size),H);
+      return step();
+    });
+  })();
+}
+
+/* --- turn a harvest into a staged, reversible plan ----------------- */
+function planHealthMerge(H){
+  var plan={sleep:[],gym:[],moved:[],weightDay:[],meas:[],rhr:[],steps:[],
+            skipped:{sleep:0,gym:0,moved:0,weight:0},range:null};
+  var keys={};
+  Object.keys(H.sleep).forEach(function(k){keys[k]=1});
+  Object.keys(H.work).forEach(function(k){keys[k]=1});
+  Object.keys(H.steps).forEach(function(k){keys[k]=1});
+  Object.keys(H.rhr).forEach(function(k){keys[k]=1});
+  var ks=Object.keys(keys).filter(function(k){return /^\d{4}-\d{2}-\d{2}$/.test(k)}).sort();
+  if(ks.length) plan.range=[ks[0],ks[ks.length-1]];
+
+  /* a synthetic demo day is not an entry: real device data replaces it */
+  var real=function(k){ return has(k)&&!S.days[k].synthetic ? S.days[k] : null };
+  ks.forEach(function(k){
+    var existing=real(k);
+    var d=existing||blankDay(k);
+    var g=d.gym||{}, hasHuman=!!g.status && g.src!=='health';
+
+    var hrs=H.sleep[k];
+    if(hrs!=null&&hrs>0.5){
+      if(d.sleepHrs==null) plan.sleep.push({k:k,v:Math.round(hrs*10)/10});
+      else plan.skipped.sleep++;
+    }
+    var w=H.work[k];
+    if(w&&w.cls!=='other'){
+      if(!hasHuman) plan.gym.push({k:k,v:'done',kind:w.kind,min:w.min,cls:w.cls});
+      else plan.skipped.gym++;
+    }
+    var st=H.steps[k];
+    /* steps only ever come from a device, so a later import from the other
+       phone may raise the day to the larger source — same max rule */
+    if(st!=null&&st>0&&(d.steps==null||Math.round(st)>d.steps)) plan.steps.push({k:k,v:Math.round(st)});
+    if(st!=null&&st>=STEP_MOVED&&!d.moved&&!(w&&w.cls!=='other')){
+      plan.moved.push({k:k,steps:Math.round(st)});
+    } else if(st!=null&&st>=STEP_MOVED&&d.moved) plan.skipped.moved++;
+
+    var r=H.rhr[k];
+    if(r&&r.length) plan.rhr.push({k:k,v:Math.round(r.reduce(function(a,b){return a+b},0)/r.length)});
+  });
+
+  /* weight: one value per day (median), into the day record and, when it is
+     far enough from an existing measurement, into the measurement index */
+  var byDay={};
+  H.weights.forEach(function(x){ if(x.d) (byDay[x.d]=byDay[x.d]||[]).push(x.w) });
+  var wdays=Object.keys(byDay).sort();
+  var existing=(S.measures||[]).map(function(m){return m.date}).sort();
+  var lastKept=null;
+  wdays.forEach(function(k){
+    var a=byDay[k].slice().sort(function(x,y){return x-y});
+    var med=a[Math.floor(a.length/2)];
+    var d=real(k);
+    if(!d||d.weight==null) plan.weightDay.push({k:k,v:med}); else plan.skipped.weight++;
+    /* the measurement index is a sparse trend, not a daily log — thin to one
+       reading a fortnight and skip anything near a manual entry */
+    var nearManual=existing.some(function(e){return Math.abs(dayDiff(e,k))<=3});
+    if(!nearManual&&(!lastKept||dayDiff(lastKept,k)>=14)){
+      plan.meas.push({date:k,weight:med}); lastKept=k;
+    }
+  });
+  return plan;
+}
+
+function applyHealthMerge(plan){
+  var touched={};
+  ['sleep','gym','moved','weightDay','rhr','steps'].forEach(function(f){
+    plan[f].forEach(function(x){ touched[x.k]=1 }) });
+  Object.keys(touched).forEach(function(k){ if(has(k)&&S.days[k].synthetic) S.days[k]=blankDay(k) });
+  plan.sleep.forEach(function(x){ day(x.k).sleepHrs=x.v });
+  plan.gym.forEach(function(x){
+    var d=day(x.k);
+    d.gym.status='done'; d.gym.src='health';
+    d.gym.note=(d.gym.note?d.gym.note+' · ':'')+x.kind+' '+x.min+'min (watch)';
+  });
+  plan.moved.forEach(function(x){ day(x.k).moved=true });
+  plan.weightDay.forEach(function(x){ day(x.k).weight=x.v });
+  plan.rhr.forEach(function(x){ day(x.k).rhr=x.v });
+  plan.steps.forEach(function(x){ day(x.k).steps=x.v });
+  plan.meas.forEach(function(m){ S.measures.push({date:m.date,weight:m.weight,src:'health'}) });
+  S.measures.sort(function(a,b){return a.date<b.date?-1:1});
+}
+
+function healthSummary(plan,H){
+  var n=function(a){return a.length};
+  var rows=[
+    ['Sleep hours',n(plan.sleep),plan.skipped.sleep],
+    ['Training sessions',n(plan.gym),plan.skipped.gym],
+    ['Moved (non-training days)',n(plan.moved),plan.skipped.moved],
+    ['Daily weight',n(plan.weightDay),plan.skipped.weight],
+    ['Daily steps',n(plan.steps),0],
+    ['Resting heart rate',n(plan.rhr),0],
+    ['Measurement-index entries',n(plan.meas),0]
+  ];
+  var total=rows.reduce(function(a,r){return a+r[1]},0);
+  var html='<table class="t"><tr><th>What</th><th class="n">Will add</th><th class="n">Left alone</th></tr>'+
+    rows.map(function(r){
+      return '<tr><td>'+r[0]+'</td><td class="n mono">'+r[1]+'</td><td class="n mono">'+
+        (r[2]||'—')+'</td></tr>'}).join('')+'</table>';
+  var srcs=Object.keys(H.sources||{});
+  var head='<b>'+total+' new entries</b> from '+H.seen.rec.toLocaleString()+' records and '+
+    H.seen.wo.toLocaleString()+' workouts'+
+    (plan.range?', covering '+plan.range[0]+' to '+plan.range[1]:'')+'.'+
+    (srcs.length?' Devices seen: <b>'+srcs.map(esc).join(', ')+'</b>.':'')+
+    (srcs.length>1?' Where more than one recorded the same day, steps and sleep take the <b>largest single device</b>, never the sum.':'')+
+    (H.fitbitWeightUnit?' Fitbit weight read as <b>'+H.fitbitWeightUnit+'</b> (the export does not say) — check one value.':'');
+  if(!total) head='<b>Nothing new to add.</b> Everything in that file is already on your record, '+
+    'or you have already entered your own values for those days.';
+  if(H.bad&&H.bad.sleep) head+=' <span style="color:var(--signal)">'+H.bad.sleep+
+    ' sleep record'+(H.bad.sleep===1?' was':'s were')+' discarded as impossible '+
+    '(longer than '+SLEEP_MAX_BLOCK+' hours in one stretch) — usually a watch that '+
+    'lost power or a timezone change.</span>';
+  return '<div style="margin-bottom:8px">'+head+'</div>'+html+
+    '<div class="tiny" style="margin-top:8px;color:var(--muted)">"Left alone" means you had already '+
+    'entered something for that day. Your entry wins — the import will not touch it.</div>';
+}
+
+var HEALTH_PLAN=null;
+on('#healthBtn','click',function(){ $('#healthFile').click() });
+on('#healthCancel','click',function(){
+  HEALTH_PLAN=null; $('#healthOut').innerHTML=''; $('#healthFile').value='';
+  $('#healthApply').classList.add('hide'); $('#healthCancel').classList.add('hide');
+});
+on('#healthFile','change',function(e){
+  var files=[].slice.call(e.target.files||[]); if(!files.length) return;
+  var f=files[0];
+  if(files.some(function(x){return /\.zip$/i.test(x.name)})){
+    $('#healthOut').innerHTML='<div class="notice">That is still zipped. Tap it in Files (iPhone) '+
+      'or double-click it (desktop) to unzip, then choose <span class="mono">export.xml</span> '+
+      'from inside <span class="mono">apple_health_export</span>.</div>';
+    $('#healthFile').value=''; return;
+  }
+  var P=$('#healthProg'); P.classList.remove('hide');
+  var total=files.reduce(function(a,x){return a+x.size},0),doneB=0,H=blankHarvest();
+  P.textContent='reading 0% — '+files.length+' file'+(files.length>1?'s':'')+', '+(total/1048576).toFixed(1)+' MB';
+  $('#healthOut').innerHTML=''; $('#healthApply').classList.add('hide');
+  $('#healthCancel').classList.remove('hide');
+  files.reduce(function(chain,file){
+    return chain.then(function(){
+      return scanHealthFile(file,H,function(p){
+        P.textContent='reading '+Math.round((doneB+p*file.size)/Math.max(1,total)*100)+'% — '+
+          H.seen.rec.toLocaleString()+' records, '+H.seen.wo.toLocaleString()+' workouts';
+      }).then(function(){ doneB+=file.size });
+    });
+  },Promise.resolve()).then(function(){ return finalizeHarvest(H) }).then(function(H){
+    P.classList.add('hide');
+    if(!H.seen.rec&&!H.seen.wo){
+      $('#healthOut').innerHTML='<div class="notice">No Health records found in that file. '+
+        'For Apple Health choose <span class="mono">export.xml</span> (not '+
+        '<span class="mono">export_cda.xml</span>); for Google Fit the daily-activity CSV; for Fitbit the '+
+        '<span class="mono">steps-/sleep-/weight-/resting_heart_rate-/exercise-</span> JSON files.</div>';
+      return;
+    }
+    HEALTH_PLAN={plan:planHealthMerge(H),H:H};
+    $('#healthOut').innerHTML=healthSummary(HEALTH_PLAN.plan,H);
+    var any=['sleep','gym','moved','weightDay','rhr','meas','steps']
+      .some(function(k){return HEALTH_PLAN.plan[k].length});
+    $('#healthApply').classList.toggle('hide',!any);
+  }).catch(function(err){
+    P.classList.add('hide');
+    $('#healthOut').innerHTML='<div class="notice">Could not read that file: '+
+      (err&&err.message?err.message:err)+'</div>';
+  });
+});
+on('#healthApply','click',function(){
+  if(!HEALTH_PLAN) return;
+  applyHealthMerge(HEALTH_PLAN.plan);
+  var done=HEALTH_PLAN.plan;
+  HEALTH_PLAN=null; $('#healthFile').value='';
+  $('#healthApply').classList.add('hide'); $('#healthCancel').classList.add('hide');
+  $('#healthOut').innerHTML='<div class="notice teal"><b>Imported.</b> '+
+    (done.sleep.length+done.gym.length+done.moved.length+done.weightDay.length+
+     done.rhr.length+done.meas.length+done.steps.length)+
+    ' entries added. Nothing you had already written was changed. '+
+    'Export a backup from the Data card if you want a copy of this state.</div>';
+  touch();
+});
 
 /* ---- boot ---- */
 try{ var th=localStorage.getItem('mizan.theme'); if(th) document.documentElement.setAttribute('data-theme',th) }catch(e){}

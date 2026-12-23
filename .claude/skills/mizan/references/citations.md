@@ -22,9 +22,11 @@ class. Check here before re-quoting; add here when you add one.
 
 | Ref | Used for |
 |---|---|
+| 2:31–33 | Khudī page, Amānah section — Adam taught the names; the angels know only what they were taught |
 | 2:177 | Iḥsān measure — righteousness as concrete acts |
 | 2:219 | Ledger, stage one — intoxicants: benefit conceded, harm greater |
 | 2:247 | Badan — Ṭālūt chosen for knowledge *and* stature |
+| 2:282 | Money page — the debt verse: when you contract a debt for a fixed term, write it down |
 | 2:286 | Path, when it breaks — no soul burdened beyond capacity |
 | 2:51, 7:142 | The forty-day interval (Mūsā's appointment) |
 | 4:36 | Iḥsān measure |
@@ -40,6 +42,7 @@ class. Check here before re-quoting; add here when you add one.
 | 23:1–3 | Attention — the laghw filter |
 | 25:67 | Ẓabt — qawām, the middle way |
 | 33:41 | Dhikr measure |
+| 33:72 | Amānah card (Day) and section (Khudī) — the Trust offered and borne by the human being |
 | 39:53 | Path, when it breaks — do not despair |
 | 53:39–40 | ʿAmal measure; closing note |
 | 55:7–9 | Measures header — the balance is named in the Book |
@@ -51,6 +54,13 @@ class. Check here before re-quoting; add here when you add one.
 | 79:40–41 | Ẓabt measure |
 | 89:27–28 | Ladder — an-nafs al-muṭma'innah |
 | 94:7 | ʿAmal measure |
+
+**Verified 2026-11-01** against one reference translation (M. A. S. Abdel Haleem, Oxford World's Classics). All 31 Qur'an references then on the page, plus 2:31–33 and 33:72 (added the same day), point at verses that say what the page claims; no verse number is wrong. Do not paste this translation's text into the repo: it is under copyright. Cite it by sūrah:āyah only. Notes:
+
+- **73:6** — his main text reads the verse as about *night prayer*. "Getting up at night" appears only as an alternative in his footnote. The Day page uses the Arabic *nāshi'at al-layl*, which stays neutral; keep it that way.
+- **13:11** — he brackets "[for the worse]". The khudī page uses the common general rendering, which is fine, but don't present it as his.
+- **7:142** gives the forty as thirty plus ten; **2:51** gives forty outright.
+- **39:53** "do not despair of God's mercy" has a near-twin at **12:87**. Don't mix them up.
 
 ## A — Ḥadīth
 
@@ -89,10 +99,19 @@ collection off and say the attribution is unverified, or do not use it.
 Rubrics and their four definitions · the seven weights · faculty assignments ·
 ladder gates and thresholds · the four-phase 40-day design · the taper
 schedule · the Path-B control set · Best-50 level ladders and drills ·
-shoulder-to-waist target · the four food rules · the coach's-read rule set.
+shoulder-to-waist target · the four food rules · the coach's-read rule set ·
+the 3-6-9 intention-repetition practice (Day page) · the Amānah log (Day page): handed-to-AI, own-answer-first, checked — unscored.
 
 These are declared as constructed on the Provenance card. They carry no
 religious authority and should be argued with.
+
+**On the 3-6-9 card specifically:** the "Tesla said 3, 6 and 9" quote is
+popular online but has no verifiable primary source — no lecture, paper, or
+notebook entry traces to it. Same pattern as the ʿUmar row above: don't let a
+popular attribution launder an unverified claim into the page as fact. The
+card names Tesla only as the popular association and states plainly that the
+practice is a personal ritual (write one intention, repeat it 3×/6×/9×
+across the day), not a scientific or historical claim.
 
 ## E — Empirical direction
 
@@ -111,3 +130,13 @@ cannabis included in the classical discussions from Ibn Taymiyyah onward —
 under the ruling for khamr. The page **states this and explicitly declines to
 issue a ruling**, directing the question to a scholar. Preserve that framing
 exactly. Do not soften it into approval and do not harden it into a fatwa.
+
+## Judgment worksheet — Iqbal, evidence and writing
+
+The standalone `mizan/judgment/` worksheet adds these bounded sources and applications.
+
+| Class | Source and location | Use and limit |
+| --- | --- | --- |
+| C — paraphrase | Muhammad Iqbal, *The Development of Metaphysics in Persia* (1908), introduction pp. x–xi; chapter V, pp. 112–116. https://www.gutenberg.org/ebooks/41707 | Historical purpose and attribution of the thinkers whose positions are surveyed. A reported doctrine is not automatically Iqbal's endorsement or his later account of khudi. |
+| C — paraphrase of a cited empirical paper | Amos Tversky and Daniel Kahneman, “Judgment under Uncertainty: Heuristics and Biases,” *Science* 185(4157), 1124–1131 (1974). https://doi.org/10.1126/science.185.4157.1124 | Anchoring as influence from a starting point. This citation does not validate the worksheet or its fictional audit case. |
+| D — constructed | `mizan/judgment/judgment.js` and `plans/mizan-judgment.md` | First-answer, challenge, evidence, revision and confidence prompts; fictional review and newsletter cases; manual text export. Unscored education, not a research instrument, research result or demonstrated method of bias reduction. |

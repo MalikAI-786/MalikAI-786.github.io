@@ -30,7 +30,7 @@ button.
 | `weights` | `DEFW` | `indexOf()`, `facultyScore()`. Per-measure integer weights. |
 | `gymDays` | `[0,2,4,6]` | `isGymDay()`. JS `getDay()` values — Sun/Tue/Thu/Sat. |
 | `gymHour` | `17` | Spine block, `gymPrayerRule()`. |
-| `partner` | `'Coach A'` | Display only. |
+| `partner` | `'your training partner'` | Display only. |
 | `proteinTarget` | `150` | Food rule label. |
 | `sleepTarget` | `7` | `badanScore()`. |
 
@@ -63,16 +63,22 @@ render function rather than at the point of the mistake.
 | `muhasaba` | `{shukr,khata,kal}` | nightly close | display only |
 | `closed` | bool | Close-the-day button | ladder gates, calibration, trend |
 | `synthetic` | bool | `makeSample()` | **exclusion filter** — see below |
-| `gym` | `{status,rpe,note}` | Badan | `badanScore()`, adherence, package |
+| `gym` | `{status,rpe,note,sessionMin,blocks}` | Badan; the session player adds `sessionMin` (minutes actually worked, summed per day) and `blocks` | `badanScore()`, adherence, package |
 | `food` | `{protein,window,thirds,late}` | Badan | `badanScore()`, coach's read |
-| `weight` | number\|null | Badan | reserved for daily-weight trend |
+| `weight` | number\|null | Badan, health import | health charts (daily-weight line) |
 | `sleepHrs` | number\|null | Badan | `badanScore()`, sleep-effect panel |
 | `moved` | bool | Badan (non-gym days) | `badanScore()` |
+| `steps` | number\|null | health import only | health charts (Badan). Largest single device for the day, never the sum; a later import may raise it |
+| `rhr` | number\|null | health import only | health charts (Badan). Mean of the day's resting-HR readings |
+| `practice369` | `{morning,midday,evening}` counts | 3-6-9 card | display only; capped at 3/6/9 |
+| `amanah` | `[{t, first, checked}]` | Amānah card (Day) | unscored; `t` ≤ 140 chars; feeds the Jarvis ʿIlm and whole-day briefs |
 
 `weed.sessions[]` entries: `{time:'HH:MM', trigger, setting, displaced}`.
 Trigger and displaced values come from the `TRIGGERS` / `DISPLACED` tables —
 add there, never inline, or the distribution charts drop the new value
 silently.
+
+The session player writes `gym.status='done'` (or `moved=true` on a non-training day) only when at least ten minutes of clock actually ran — skipping to the end is not a session. Its preferences live in `settings.session = {mode:'beat'|'own'|'silent', bpm, rounds, voice}`, created lazily.
 
 `gym.status` is one of `'done' | 'missed-me' | 'missed-partner' | null`. The
 two miss values are deliberately distinct: a package burned by the trainer's
@@ -114,3 +120,12 @@ changes. In that case: bump `v`, write a migration in `load()` keyed on the
 old value, and never mutate stored records in place without bumping. The
 import path (`load2()`) must apply the same normalisation as `load()`; they
 have drifted before and that is the single most likely place for a bug to hide.
+
+## Health import rules
+
+A synthetic (sample) day is **not** an entry: real device data replaces the
+whole synthetic day rather than being skipped as "already entered". Any other
+existing value the owner typed wins over the device. Steps and sleep from
+several devices (phone + watch, two phones, Fitbit) are totalled per source
+and the day keeps the largest single source — summing would double-count the
+same walk and the same night.
