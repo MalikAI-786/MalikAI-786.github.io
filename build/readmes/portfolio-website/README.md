@@ -12,18 +12,14 @@
 
 # Portfolio
 
-A single-page portfolio site covering audit transformation, AI for risk and
-compliance, and real-estate operations.
-
-Static HTML, CSS and vanilla JavaScript. No build step: open `index.html`, or
-serve the directory.
+An earlier single-page portfolio. The page described a role I no longer hold,
+so `index.html` is now one screen that points to the live site. The original
+page is in the commit history.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | The page |
-| `styles.css` | Layout and structure |
-| `brand.css` | The identity layer — palette, type, components |
-| `script.js` | Navigation and the client-side assistant demo |
+| `index.html` | The pointer to the live site |
+| `styles.css`, `brand.css`, `script.js` | The original page's layout, identity layer and navigation, kept for history |
 
 ---
 

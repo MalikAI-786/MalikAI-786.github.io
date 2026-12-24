@@ -12,18 +12,18 @@
 
 # Personal site
 
-A static, dependency-free personal site covering audit leadership, doctoral
-research on auditor judgment, and AI governance.
+An earlier static personal site. Its About page carried a regulator claim
+that was wrong, so `index.html` is now one screen that points to the live
+site. The original page is in the commit history.
 
 | File | What it is |
 | --- | --- |
-| `index.html` | About |
+| `index.html` | The pointer to the live site |
 | `books.html` | Reading |
-| `style.css` | Layout, structure, and the original type scale |
-| `brand.css` | The identity layer |
+| `style.css`, `brand.css` | The original layout and identity layer |
 
-**Known gap.** The Google Scholar and Goodreads links still point at `YOUR_ID`
-placeholders. GitHub and LinkedIn are wired up.
+**Known gap.** `books.html` still has Google Scholar and Goodreads links
+pointing at `YOUR_ID` placeholders.
 
 ---
 

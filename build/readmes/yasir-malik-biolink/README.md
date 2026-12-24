@@ -12,7 +12,7 @@
 
 # Links
 
-A biolink page — one screen of destinations, for use anywhere a profile allows
+One screen that points to the live site, for use anywhere a profile allows
 only a single URL.
 
 ---

@@ -55,7 +55,7 @@ I examined banks as a regulator, ran audits inside two of them, and built and sh
 
 **Distributed ledger** — [BlockChain](https://github.com/MalikAI-786/BlockChain) · [BlockChain-Python](https://github.com/MalikAI-786/BlockChain-Python) · [Decentralized-Apps](https://github.com/MalikAI-786/Decentralized-Apps)
 
-**Programme** — [Columbia-FinTech](https://github.com/MalikAI-786/Columbia-FinTech) · [Fintech Introduction](https://github.com/MalikAI-786/Fintech_Introduction) · [Python](https://github.com/MalikAI-786/Python) · [AWS](https://github.com/MalikAI-786/AWS)
+**Programme** — [Columbia-FinTech](https://github.com/MalikAI-786/Columbia-FinTech) · [Python](https://github.com/MalikAI-786/Python) · [AWS](https://github.com/MalikAI-786/AWS)
 
 </details>
 
